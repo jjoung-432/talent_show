@@ -57,6 +57,7 @@ var SERVER = 'https://script.google.com/macros/s/AKfycbzzcXQB0XjOJYjaQ9k1AcIOSJT
   #stage .t{font-size:clamp(26px,6vmin,72px);color:var(--gold);font-weight:700}
   #stage .n{font-size:clamp(42px,14vmin,180px);font-weight:800;line-height:1.15;margin:2vmin 0}
   #stage .s{font-size:clamp(18px,3.4vmin,42px);min-height:1.6em}
+  #stage .qb{background:#fff;padding:2.5vmin;border-radius:12px;margin:3vmin 0}#stage .qb img,#stage .qb canvas{width:58vmin!important;height:58vmin!important}
   #stage button{position:absolute;right:16px;top:16px;background:transparent;color:#fff;border-color:#ffffff66}
   .box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
   .box h2{margin:0 0 4px}.box .row{display:flex;gap:8px;margin-top:8px;align-items:center}.box .row input{flex:1;min-width:0}
@@ -86,6 +87,10 @@ function hashCode(){return ((/[#&]c=([A-Za-z0-9]+)/.exec(location.hash)||[])[1]|
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function $(id){return document.getElementById(id)}
 function keep(v){try{if(v===undefined)return sessionStorage.getItem('jj')||'';sessionStorage.setItem('jj',v)}catch(e){return ''}}
+/* 휴대폰마다 임의 번호를 하나 만들어 두고, 같은 휴대폰의 두 번째 투표를 막음 */
+var DEV=(function(){var k='jj_dev',v='';try{v=localStorage.getItem(k)||''}catch(e){}
+  if(!/^D-[a-z0-9]{20,40}$/.test(v)){var a=new Uint8Array(16);crypto.getRandomValues(a);v='D-'+Array.prototype.map.call(a,function(x){return('0'+x.toString(16)).slice(-2)}).join('');try{localStorage.setItem(k,v)}catch(e){}}
+  return v})();
 function msg(e){return String(e&&e.message||e).replace(/^(\w*Error|Exception):\s*/,'')}
 function known(m){return /코드|닫혀|이름|배점|이미|항목|팀을|시트|관리자|잘못/.test(m)}
 
@@ -94,7 +99,7 @@ function head(){var d=$('hd');d.className='np'+(banner?' pic':'');d.style.backgr
   if(banner&&hideTitle){d.innerHTML='<img alt="">';d.firstChild.src=banner;d.firstChild.alt=title}
   else{d.innerHTML='<h1 class="n">'+esc(title)+'</h1>';if(banner)d.style.backgroundImage='linear-gradient(#0c183088,#0c183088),url("'+banner+'")'}}
 
-/* 접속이 몰려 실패하면 잠깐 쉬었다가 세 번까지 다시 시도 */
+/* 접속이 몰려 실패하면 조금씩 더 쉬면서 여섯 번까지 다시 시도 */
 function call(fn,args,ok,fail,n){
   n=n||0;
   /* 구글 로그인 정보를 보내지 않으므로(omit) 계정이 여러 개여도 상관없음 */
@@ -102,13 +107,13 @@ function call(fn,args,ok,fail,n){
   .then(function(r){return r.json()}).then(function(r){if(r.e)throw new Error(r.e);return r.v})
   .then(function(v){setTimeout(function(){ok(v)})},function(e){
     var m=msg(e);
-    if(!known(m)&&n<3) setTimeout(function(){call(fn,args,ok,fail,n+1)},1200*(n+1)+Math.random()*2000);
+    if(!known(m)&&n<6) setTimeout(function(){call(fn,args,ok,fail,n+1)},1000*(n+1)+Math.random()*3000);
     else fail(known(m)?m:'접속이 원활하지 않습니다. 잠시 뒤 다시 눌러 주세요.');
   });
 }
 function begin(){
   if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(SERVER.trim()))return stop('index.html 위쪽의 SERVER 주소를 확인해 주세요. https://script.google.com/ 으로 시작하고 /exec 로 끝나야 합니다.');
-  call('start',[code],function(r){title=r.event;banner=r.banner;hideTitle=r.hideTitle;document.title=title;head();
+  call('start',[code,DEV],function(r){title=r.event;banner=r.banner;hideTitle=r.hideTitle;document.title=title;head();
     if(r.user)go(r.user);else login(r.error)},function(m){stop(/시트/.test(m)?m:'서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.')});
 }
 function stop(m){app.innerHTML='<div class="note">'+esc(m)+'</div><button class="main">다시 시도</button>';app.querySelector('button').onclick=function(){location.reload()}}
@@ -119,7 +124,7 @@ function login(err){
   $('f').onsubmit=function(e){e.preventDefault();code=$('code').value;this.querySelector('button').disabled=true;enter()};
 }
 function enter(){
-  call('enter',[code],go,login);
+  call('enter',[code,DEV],go,login);
 }
 function go(r){st=r;keep(code);if(r.role==='admin'){tab='jury';loadAdmin()}else if(r.role==='judge')judge();else audience()}
 
@@ -135,7 +140,7 @@ function judge(){
   each('.team',function(b){b.onclick=function(){form(+b.dataset.n)}});
   $('re').onclick=refresh;
 }
-function refresh(){call('enter',[code],function(r){st=r;r.role==='judge'?judge():audience()},login)}
+function refresh(){call('enter',[code,DEV],function(r){st=r;r.role==='judge'?judge():audience()},login)}
 function each(q,f){Array.prototype.forEach.call(document.querySelectorAll(q),f)}
 
 function form(no){
@@ -172,7 +177,7 @@ function voteBox(){
   each('.team',function(b){b.onclick=function(){if(busy)return;pick=+b.dataset.n;each('.team',function(x){x.className='team'+(x===b?' on':'');x.setAttribute('aria-pressed',x===b)});
     $('ok').disabled=false;$('ok').textContent=b.querySelector('b').textContent+'에 투표하기'}});
   $('ok').onclick=function(){var b=this,old=b.textContent;busy=true;b.disabled=true;b.textContent='투표하는 중…';
-    call('castVote',[code,pick],function(r){busy=false;st=r;audience()},
+    call('castVote',[code,pick,DEV],function(r){busy=false;st=r;audience()},
       function(m){busy=false;if(/이미/.test(m))return refresh();b.disabled=false;b.textContent=old;$('er').textContent=m})};
 }
 
@@ -189,10 +194,11 @@ function admin(){
     '<div class="err" id="er" role="alert"></div><div class="tabs">'+tabs.map(function(t){return '<button data-t="'+t[0]+'" class="'+(t[0]===tab?'on':'')+'">'+t[1]+'</button>'}).join('')+'</div></div><div id="body"></div>';
   each('.tabs button',function(b){b.onclick=function(){if(!leave())return;dirty=false;tab=b.dataset.t;admin();if(!still())loadAdmin()}});
   each('[data-w]',function(b){b.onclick=function(){if(!leave())return;dirty=false;b.disabled=true;call('adminOpen',[code,b.dataset.w,b.dataset.o==='1'],function(r){adm=r;admin()},function(m){b.disabled=false;$('er').textContent=m})}});
+  $('qrs').onclick=function(){if(leave()){dirty=false;qrStage()}};
   each('[data-s]',function(b){b.onclick=function(){if(leave()){dirty=false;stage(b.dataset.s)}}});
   ({jury:juryTab,popular:popTab,progress:progTab,edit:editTab,print:printTab})[tab]();
 }
-function ctl(w,n,open,p){return '<div><b>'+n+'</b>: '+(open?'<span class="tag ok">진행 중</span>':'닫힘')+'<button data-w="'+w+'" data-o="'+(open?0:1)+'">'+(open?'마감하기':'열기')+'</button><button data-s="'+w+'" '+(open?'disabled':'')+'>'+(open?'마감하면 발표할 수 있음':p+' 발표 화면')+'</button></div>'}
+function ctl(w,n,open,p){return '<div><b>'+n+'</b>: '+(open?'<span class="tag ok">진행 중</span>':'닫힘')+'<button data-w="'+w+'" data-o="'+(open?0:1)+'">'+(open?'마감하기':'열기')+'</button><button data-s="'+w+'" '+(open?'disabled':'')+'>'+(open?'마감하면 발표할 수 있음':p+' 발표 화면')+'</button>'+(w==='vote'?'<button id="qrs">투표 QR 크게 띄우기</button>':'')+'</div>'}
 function juryTab(){
   $('body').innerHTML='<div class="scroll"><table><tr><th>순위</th><th>팀</th><th>점수</th><th>제출</th>'+adm.items.map(function(i){return '<th>'+esc(i.name)+'</th>'}).join('')+'</tr>'+
     adm.jury.map(function(t){return '<tr><td class="big">'+(t.rank||'-')+'</td><td>'+esc(t.name)+'</td><td class="big">'+(t.rank?t.avg.toFixed(2):'-')+'</td><td>'+t.count+'/'+adm.judgeCount+'</td>'+t.items.map(function(x){return '<td>'+x.toFixed(1)+'</td>'}).join('')+'</tr>'}).join('')+
@@ -264,8 +270,8 @@ function shrink(f,ok,bad){var u=URL.createObjectURL(f),im=new Image();im.onerror
 
 /* ── 카드 인쇄 ── */
 function printTab(){
-  $('body').innerHTML='<div class="np"><p>카드마다 QR이 다릅니다. 한 사람에게 한 장씩 나눠 주세요.</p><div class="tabs"><button id="pj">심사위원 카드</button><button id="pt">관객 투표권</button><button id="pp">인쇄</button></div><p id="pm" class="sub"></p></div><div class="cards" id="cards"></div>';
-  $('pj').onclick=function(){cards('judges')};$('pt').onclick=function(){cards('tickets')};$('pp').onclick=function(){window.print()};
+  $('body').innerHTML='<div class="np"><p>심사위원마다 QR이 다릅니다. 한 분에게 한 장씩 나눠 주세요. 관객용 QR은 위의 [투표 QR 크게 띄우기]를 쓰세요.</p><div class="tabs"><button id="pj">심사위원 카드 만들기</button><button id="pp">인쇄</button></div><p id="pm" class="sub"></p></div><div class="cards" id="cards"></div>';
+  $('pj').onclick=function(){cards('judges')};$('pp').onclick=function(){window.print()};
 }
 function qrlib(cb){if(window.QRCode)return cb();var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';s.onload=cb;s.onerror=cb;document.head.appendChild(s)}
 var PAGE=location.href.split(/[?#]/)[0];
@@ -273,11 +279,28 @@ function cards(kind){
   $('pm').textContent='카드를 만드는 중…';
   call('adminCards',[code],function(d){qrlib(function(){
     if(!$('cards'))return;
-    $('cards').innerHTML=d[kind].map(function(x){return '<div class="cardp"><b>'+esc(d.event)+'</b><br>'+(kind==='judges'?esc(x.name)+'님 심사위원 카드':'관객 인기상 투표권 '+x.no+'번')+'<div class="q"></div><code>'+x.code+'</code></div>'}).join('');
+    $('cards').innerHTML=d[kind].map(function(x){return '<div class="cardp"><b>'+esc(d.event)+'</b><br>'+esc(x.name)+'님 심사위원 카드'+'<div class="q"></div><code>'+x.code+'</code></div>'}).join('');
     var bad=!window.QRCode;
     $('pm').textContent=bad?'QR을 만들지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.':d[kind].length+'장을 만들었습니다.';
     if(!bad)each('.q',function(q,i){new QRCode(q,{text:PAGE+'#c='+d[kind][i].code,width:224,height:224,correctLevel:QRCode.CorrectLevel.M})});
   })},function(m){$('pm').textContent=m});
+}
+
+/* ── 관객용 QR 큰 화면 ── */
+function qrStage(){
+  qrlib(function(){
+    if(!window.QRCode||!adm.voteCode){$('er').textContent='QR을 만들지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.';return}
+    var d=document.createElement('div'),t=null;d.id='stage';d.style.cursor='default';
+    d.innerHTML='<button>닫기</button><div class="t">관객 인기상 투표</div><div class="qb"></div><div class="s" id="q1"></div><div class="s" id="q2"></div>';
+    document.body.appendChild(d);
+    new QRCode(d.querySelector('.qb'),{text:PAGE+'#c='+adm.voteCode,width:900,height:900,correctLevel:QRCode.CorrectLevel.M});
+    function draw(){var n=0;adm.popular.forEach(function(x){n+=x.total});
+      $('q1').textContent=adm.voteOpen?'휴대폰 카메라로 QR을 찍고 한 팀에 투표하세요':'잠시 뒤 투표가 시작됩니다';$('q2').textContent=adm.voteOpen||n?'지금까지 '+n+'표':''}
+    function poll(){t=setTimeout(function(){call('adminResults',[code],function(r){if(!d.isConnected)return;adm=r;draw();poll()},function(){if(d.isConnected)poll()})},8000)}
+    function key(e){if(e.key==='Escape')end()}
+    function end(){clearTimeout(t);document.removeEventListener('keydown',key);d.remove();admin()}
+    d.querySelector('button').onclick=end;document.addEventListener('keydown',key);draw();poll();
+  });
 }
 
 /* ── 발표 화면 ── */
