@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>장기자랑</title>
+<script>
+/* ▼▼▼ 따옴표 안에 Apps Script 웹 앱 URL(/exec로 끝나는 주소)을 붙여넣으세요 ▼▼▼ */
+var SERVER = '여기에_웹앱_URL_붙여넣기';
+/* ▲▲▲ 이 한 줄만 고치면 됩니다 ▲▲▲ */
+</script>
+<style>
+  :root{--ink:#17233b;--sub:#5f6675;--line:#e3dac7;--bg:#faf7f0;--card:#fff;--main:#14233f;--soft:#f5ecd9;--gold:#dcc08a;--golddk:#79602c;--bad:#a3261d}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+  #hd{background:var(--main) center/cover no-repeat;color:var(--gold);border-bottom:3px solid var(--gold);text-align:center}
+  #hd .n{font-size:clamp(24px,5vw,42px);font-weight:800;line-height:1.25;padding:26px 16px;margin:0}
+  #hd.pic .n{padding:clamp(44px,9vw,96px) 16px;text-shadow:0 2px 10px #0c1830,0 0 3px #0c1830}
+  #hd img{display:block;width:100%;max-height:46vh;object-fit:contain}
+  main{max-width:560px;margin:0 auto;padding:20px 16px 60px}
+  main.wide{max-width:1040px}
+  h1{font-size:24px;line-height:1.3;margin:0 0 4px}
+  h2{font-size:18px;margin:28px 0 10px}
+  p{margin:0 0 12px}.sub{color:var(--sub);font-size:14px}
+  button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 14px;min-height:46px}
+  button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #b8954f;outline-offset:2px}
+  button:disabled{opacity:.5;cursor:default}
+  .main{background:var(--main);border-color:var(--main);color:var(--gold);font-weight:700;width:100%;min-height:54px}
+  input,textarea{font:inherit;width:100%;border:1px solid #a89a7c;border-radius:10px;padding:12px;background:#fff;color:inherit}
+  input:disabled{background:#f1ede3;color:var(--sub);border-color:var(--line)}
+  #code{text-transform:uppercase;letter-spacing:3px;font-size:20px;text-align:center;margin:12px 0}
+  .list{display:grid;gap:8px}
+  .team{display:flex;align-items:center;gap:12px;text-align:left;width:100%;padding:14px}
+  .team b{flex:1;font-size:17px}.team .no{color:var(--sub);min-width:20px;font-variant-numeric:tabular-nums}
+  .tag{font-size:14px;color:var(--sub);white-space:nowrap}.tag.ok{color:var(--golddk);font-weight:700}
+  .team.on{border-color:var(--main);background:var(--soft);box-shadow:inset 0 0 0 1px var(--main)}
+  .tabs{display:flex;gap:6px;margin:16px 0;flex-wrap:wrap}
+  .tabs button.on{background:var(--main);border-color:var(--main);color:var(--gold);font-weight:700}
+  .item{padding:14px 0;border-bottom:1px solid var(--line)}
+  .item header{display:flex;justify-content:space-between;margin-bottom:8px}
+  .lv{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+  .lv button{padding:8px 0;line-height:1.25}.lv small{display:block;font-size:12px;color:var(--sub)}
+  .lv button.on{background:var(--main);border-color:var(--main);color:var(--gold);font-weight:700}.lv .on small{color:var(--gold)}
+  .total{display:flex;justify-content:space-between;font-size:20px;font-weight:700;margin:16px 0}
+  .note{background:var(--soft);border-radius:10px;padding:12px 14px;margin:12px 0}
+  .err{color:var(--bad);min-height:24px;margin:8px 0}
+  .ctl{display:flex;gap:10px;flex-wrap:wrap}.ctl>div{flex:1 1 240px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+  .ctl button{width:100%;margin-top:8px}
+  .scroll{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;background:var(--card)}
+  th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+  th{font-size:14px;color:var(--sub);font-weight:600}th:nth-child(2),td:nth-child(2),table.l th,table.l td{text-align:left}table.l td{white-space:normal}
+  td.big{font-weight:700;font-size:18px}
+  #stage{position:fixed;inset:0;background:#0f1c35;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:5vmin;cursor:pointer;z-index:9}
+  #stage .t{font-size:clamp(26px,6vmin,72px);color:var(--gold);font-weight:700}
+  #stage .n{font-size:clamp(42px,14vmin,180px);font-weight:800;line-height:1.15;margin:2vmin 0}
+  #stage .s{font-size:clamp(18px,3.4vmin,42px);min-height:1.6em}
+  #stage button{position:absolute;right:16px;top:16px;background:transparent;color:#fff;border-color:#ffffff66}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+  .box h2{margin:0 0 4px}.box .row{display:flex;gap:8px;margin-top:8px;align-items:center}.box .row input{flex:1;min-width:0}
+  .box .row .num{flex:0 0 84px;text-align:right}.box .row .ds{flex:2}.box .row button{flex:none}
+  .ck{display:flex;gap:10px;align-items:center;margin-top:12px}.ck input{width:22px;height:22px;flex:none;accent-color:var(--main)}
+  .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:0 20px}
+  .save{position:sticky;bottom:0;background:var(--bg);padding:10px 0;border-top:1px solid var(--line)}
+  @media(max-width:640px){.box .it{flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid var(--line)}.box .it .ds{flex:1 1 60%}}
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:0;background:#fff}
+  .cardp{border:1px dashed #9aa5b1;padding:12px;text-align:center;break-inside:avoid;font-size:13px;color:#000}
+  .cardp .q{width:112px;height:112px;margin:6px auto}.cardp .q img,.cardp .q canvas{width:112px!important;height:112px!important}
+  .cardp code{font-size:15px;letter-spacing:1px}
+  @media(max-width:560px){.cards{grid-template-columns:repeat(2,1fr)}}
+  @media print{body{background:#fff}main.wide{max-width:none;padding:0}.np{display:none!important}.cards{grid-template-columns:repeat(3,1fr)}@page{margin:10mm}}
+</style>
+</head>
+<body>
+<div id="hd" class="np"><p class="n">장기자랑</p></div>
+<main id="app"><p>불러오는 중…</p></main>
+<script>
+var banner = '', hideTitle = false, dirty = false;
+var code = hashCode(), st = null, app = document.getElementById('app');
+var tab = 'score', busy = false, adm = null, timer = null;
+var WORD = ['아쉬움', '보통', '좋음', '아주 좋음', '최고'];
+
+function hashCode(){return ((/[#&]c=([A-Za-z0-9]+)/.exec(location.hash)||[])[1]||'').toUpperCase()}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function $(id){return document.getElementById(id)}
+function keep(v){try{if(v===undefined)return sessionStorage.getItem('jj')||'';sessionStorage.setItem('jj',v)}catch(e){return ''}}
+function msg(e){return String(e&&e.message||e).replace(/^(\w*Error|Exception):\s*/,'')}
+function known(m){return /코드|닫혀|이름|배점|이미|항목|팀을|시트|관리자|잘못/.test(m)}
+
+var title=document.querySelector('#hd .n').textContent;
+function head(){var d=$('hd');d.className='np'+(banner?' pic':'');d.style.backgroundImage='';
+  if(banner&&hideTitle){d.innerHTML='<img alt="">';d.firstChild.src=banner;d.firstChild.alt=title}
+  else{d.innerHTML='<h1 class="n">'+esc(title)+'</h1>';if(banner)d.style.backgroundImage='linear-gradient(#0c183088,#0c183088),url("'+banner+'")'}}
+
+/* 접속이 몰려 실패하면 잠깐 쉬었다가 세 번까지 다시 시도 */
+function call(fn,args,ok,fail,n){
+  n=n||0;
+  /* 구글 로그인 정보를 보내지 않으므로(omit) 계정이 여러 개여도 상관없음 */
+  fetch(SERVER.trim(),{method:'POST',credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({f:fn,a:args})})
+  .then(function(r){return r.json()}).then(function(r){if(r.e)throw new Error(r.e);return r.v})
+  .then(function(v){setTimeout(function(){ok(v)})},function(e){
+    var m=msg(e);
+    if(!known(m)&&n<3) setTimeout(function(){call(fn,args,ok,fail,n+1)},1200*(n+1)+Math.random()*2000);
+    else fail(known(m)?m:'접속이 원활하지 않습니다. 잠시 뒤 다시 눌러 주세요.');
+  });
+}
+function begin(){
+  if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(SERVER.trim()))return stop('index.html 위쪽의 SERVER 주소를 확인해 주세요. https://script.google.com/ 으로 시작하고 /exec 로 끝나야 합니다.');
+  call('start',[code],function(r){title=r.event;banner=r.banner;hideTitle=r.hideTitle;document.title=title;head();
+    if(r.user)go(r.user);else login(r.error)},function(m){stop(/시트/.test(m)?m:'서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.')});
+}
+function stop(m){app.innerHTML='<div class="note">'+esc(m)+'</div><button class="main">다시 시도</button>';app.querySelector('button').onclick=function(){location.reload()}}
+
+function login(err){
+  app.className='';
+  app.innerHTML='<p>받으신 카드의 코드를 입력하세요.</p><form id="f"><label for="code">코드</label><input id="code" autocomplete="off" autocapitalize="characters"><div class="err" role="alert">'+esc(err||'')+'</div><button class="main">들어가기</button></form>';
+  $('f').onsubmit=function(e){e.preventDefault();code=$('code').value;this.querySelector('button').disabled=true;enter()};
+}
+function enter(){
+  call('enter',[code],go,login);
+}
+function go(r){st=r;keep(code);if(r.role==='admin'){tab='jury';loadAdmin()}else if(r.role==='judge')judge();else audience()}
+
+/* ── 심사위원 ── */
+function judge(){
+  var done=Object.keys(st.mine).length;
+  app.innerHTML='<p><b>'+esc(st.name)+'</b>님, 반갑습니다.</p>'+
+    '<h2 style="margin-top:0">팀 심사 '+done+'/'+st.teams.length+'</h2><div id="body"></div>';
+  $('body').innerHTML=(st.scoreOpen?'<p>팀을 눌러 점수를 주세요. 마감 전까지 고칠 수 있습니다.</p>':'<div class="note">지금은 심사가 닫혀 있습니다. 열리면 아래 새로고침을 누르세요.</div>')+
+    '<div class="list">'+st.teams.map(function(t){var m=st.mine[t.no];
+      return '<button class="team" data-n="'+t.no+'" '+(st.scoreOpen?'':'disabled')+'><span class="no">'+t.no+'</span><b>'+esc(t.name)+'</b><span class="tag '+(m?'ok':'')+'">'+(m?m.total+'점 제출':'미제출')+'</span></button>'}).join('')+
+    '</div><p style="margin-top:14px"><button id="re">새로고침</button></p>';
+  each('.team',function(b){b.onclick=function(){form(+b.dataset.n)}});
+  $('re').onclick=refresh;
+}
+function refresh(){call('enter',[code],function(r){st=r;r.role==='judge'?judge():audience()},login)}
+function each(q,f){Array.prototype.forEach.call(document.querySelectorAll(q),f)}
+
+function form(no){
+  var t=st.teams.filter(function(x){return x.no===no})[0],m=st.mine[no];
+  var lv=st.items.map(function(it,i){return m&&m.pts[i]?Math.round(m.pts[i]/it.max*5):0});
+  var pt=function(i,v){return Math.round(st.items[i].max*v/5*10)/10};
+  app.innerHTML='<p><button id="back">← 팀 목록</button></p><h1>'+esc(t.name)+'</h1>'+
+    st.items.map(function(it,i){return '<section class="item"><header><b>'+esc(it.name)+'</b><span class="sub">'+it.max+'점 만점</span></header>'+(it.desc?'<p class="sub">'+esc(it.desc)+'</p>':'')+'<div class="lv" role="group" aria-label="'+esc(it.name)+'">'+
+      WORD.map(function(w,k){return '<button data-i="'+i+'" data-v="'+(k+1)+'">'+pt(i,k+1)+'<small>'+w+'</small></button>'}).join('')+'</div></section>'}).join('')+
+    '<div class="total"><span>합계</span><span id="sum"></span></div><label for="cm">한 줄 평 (선택)</label><textarea id="cm" rows="2" maxlength="100"></textarea><div class="err" id="er" role="alert"></div><button class="main" id="ok">'+(m?'다시 제출':'제출')+'</button>';
+  $('cm').value=m?m.comment.replace(/^'/,''):'';
+  function draw(){each('.lv button',function(b){var on=lv[b.dataset.i]===+b.dataset.v;b.className=on?'on':'';b.setAttribute('aria-pressed',on)});
+    $('sum').textContent=Math.round(lv.reduce(function(a,v,i){return a+pt(i,v)},0)*10)/10+'점'}
+  draw();window.scrollTo(0,0);
+  each('.lv button',function(b){b.onclick=function(){lv[b.dataset.i]=+b.dataset.v;draw()}});
+  $('back').onclick=judge;
+  $('ok').onclick=function(){
+    if(lv.indexOf(0)>=0){$('er').textContent='모든 항목을 선택해 주세요.';return}
+    var b=this;b.disabled=true;b.textContent='저장하는 중…';$('er').textContent='';
+    call('saveScore',[code,no,lv,$('cm').value],function(r){st=r;judge();window.scrollTo(0,0)},function(m){b.disabled=false;b.textContent='다시 제출';$('er').textContent=m});
+  };
+}
+
+/* ── 관객 인기상 투표 ── */
+function audience(){app.innerHTML='<h2 style="margin-top:0">인기상 투표</h2><div id="body"></div>';voteBox()}
+function voteBox(){
+  var el=$('body'),pick=0;
+  if(st.voted){var v=st.teams.filter(function(t){return t.no===st.voted})[0];
+    el.innerHTML='<div class="note"><b>'+esc(v?v.name:'')+'</b>에 투표했습니다. 참여해 주셔서 고맙습니다.</div>';return}
+  if(!st.voteOpen){el.innerHTML='<div class="note">아직 투표 시간이 아닙니다. 사회자가 안내하면 새로고침을 누르세요.</div><button class="main" id="re">새로고침</button>';$('re').onclick=refresh;return}
+  el.innerHTML='<p>가장 마음에 든 팀 하나를 고르세요. 투표한 뒤에는 바꿀 수 없습니다.</p><div class="list">'+
+    st.teams.map(function(t){return '<button class="team" aria-pressed="false" data-n="'+t.no+'"><span class="no">'+t.no+'</span><b>'+esc(t.name)+'</b></button>'}).join('')+
+    '</div><div class="err" id="er" role="alert"></div><button class="main" id="ok" disabled>팀을 골라 주세요</button>';
+  each('.team',function(b){b.onclick=function(){if(busy)return;pick=+b.dataset.n;each('.team',function(x){x.className='team'+(x===b?' on':'');x.setAttribute('aria-pressed',x===b)});
+    $('ok').disabled=false;$('ok').textContent=b.querySelector('b').textContent+'에 투표하기'}});
+  $('ok').onclick=function(){var b=this,old=b.textContent;busy=true;b.disabled=true;b.textContent='투표하는 중…';
+    call('castVote',[code,pick],function(r){busy=false;st=r;audience()},
+      function(m){busy=false;if(/이미/.test(m))return refresh();b.disabled=false;b.textContent=old;$('er').textContent=m})};
+}
+
+/* ── 관리자 ── */
+function loadAdmin(){call('adminResults',[code],function(r){adm=r;if(!still())admin();clearTimeout(timer);timer=setTimeout(tick,15000)},function(m){if(!adm)login(m);else{clearTimeout(timer);timer=setTimeout(tick,15000)}})}
+function still(){return $('body')&&(tab==='print'||tab==='edit')}
+function leave(){return !dirty||confirm('저장하지 않은 수정 내용이 있습니다. 버리고 넘어갈까요?')}
+function tick(){if(document.hidden||still()||$('stage')){timer=setTimeout(tick,15000)}else loadAdmin()}
+function admin(){
+  app.className='wide';
+  var tabs=[['jury','심사 결과'],['progress','심사 제출 현황'],['popular','관객 인기상 결과'],['edit','행사 수정'],['print','카드 인쇄']];
+  app.innerHTML='<div class="np"><h1>관리자</h1><p class="sub">15초마다 자동으로 갱신됩니다.</p><div class="ctl">'+
+    ctl('score','심사위원 평가',adm.scoreOpen,'심사 순위')+ctl('vote','관객 인기상 투표',adm.voteOpen,'인기상')+'</div>'+
+    '<div class="err" id="er" role="alert"></div><div class="tabs">'+tabs.map(function(t){return '<button data-t="'+t[0]+'" class="'+(t[0]===tab?'on':'')+'">'+t[1]+'</button>'}).join('')+'</div></div><div id="body"></div>';
+  each('.tabs button',function(b){b.onclick=function(){if(!leave())return;dirty=false;tab=b.dataset.t;admin();if(!still())loadAdmin()}});
+  each('[data-w]',function(b){b.onclick=function(){if(!leave())return;dirty=false;b.disabled=true;call('adminOpen',[code,b.dataset.w,b.dataset.o==='1'],function(r){adm=r;admin()},function(m){b.disabled=false;$('er').textContent=m})}});
+  each('[data-s]',function(b){b.onclick=function(){if(leave()){dirty=false;stage(b.dataset.s)}}});
+  ({jury:juryTab,popular:popTab,progress:progTab,edit:editTab,print:printTab})[tab]();
+}
+function ctl(w,n,open,p){return '<div><b>'+n+'</b>: '+(open?'<span class="tag ok">진행 중</span>':'닫힘')+'<button data-w="'+w+'" data-o="'+(open?0:1)+'">'+(open?'마감하기':'열기')+'</button><button data-s="'+w+'" '+(open?'disabled':'')+'>'+(open?'마감하면 발표할 수 있음':p+' 발표 화면')+'</button></div>'}
+function juryTab(){
+  $('body').innerHTML='<div class="scroll"><table><tr><th>순위</th><th>팀</th><th>점수</th><th>제출</th>'+adm.items.map(function(i){return '<th>'+esc(i.name)+'</th>'}).join('')+'</tr>'+
+    adm.jury.map(function(t){return '<tr><td class="big">'+(t.rank||'-')+'</td><td>'+esc(t.name)+'</td><td class="big">'+(t.rank?t.avg.toFixed(2):'-')+'</td><td>'+t.count+'/'+adm.judgeCount+'</td>'+t.items.map(function(x){return '<td>'+x.toFixed(1)+'</td>'}).join('')+'</tr>'}).join('')+
+    '</table></div><p class="sub" style="margin-top:10px">'+(adm.trim?'제출이 5명 이상인 팀은 최고점과 최저점을 하나씩 빼고 평균을 냅니다. ':'제출한 점수의 평균입니다. ')+'동점이면 '+esc(adm.items[0].name)+' 평균이 높은 팀이 앞섭니다.</p>'+
+    '<h2>한 줄 평</h2>'+(adm.jury.filter(function(t){return t.comments.length}).map(function(t){return '<p><b>'+esc(t.name)+'</b><br>'+t.comments.map(function(c){return esc(c.replace(/^'/,''))}).join('<br>')+'</p>'}).join('')||'<p class="sub">아직 없습니다.</p>');
+}
+function popTab(){
+  var a=0;adm.popular.forEach(function(t){a+=t.total});
+  $('body').innerHTML='<p>관객 투표 '+a+'표</p><div class="scroll"><table><tr><th>순위</th><th>팀</th><th>관객 표</th></tr>'+
+    adm.popular.map(function(t){return '<tr><td class="big">'+(t.rank||'-')+'</td><td>'+esc(t.name)+'</td><td class="big">'+t.total+'</td></tr>'}).join('')+'</table></div>'+
+    '<p class="sub" style="margin-top:10px">관객 표만 셉니다. 심사 점수와는 서로 영향을 주지 않습니다.</p>';
+}
+function progTab(){
+  $('body').innerHTML='<div class="scroll"><table class="l"><tr><th>심사위원</th><th>아직 심사하지 않은 팀</th></tr>'+
+    adm.progress.map(function(p){return '<tr><td>'+esc(p.name)+'</td><td>'+(p.missing.length?esc(p.missing.join(', ')):'<span class="tag ok">모두 제출</span>')+'</td></tr>'}).join('')+'</table></div>';
+}
+
+/* ── 행사 수정 ── */
+function editTab(done){
+  $('body').innerHTML='<p>불러오는 중…</p>';
+  call('adminConfig',[code],function(c){if(tab==='edit')drawEdit(c,done)},function(m){$('body').innerHTML='<p class="err">'+esc(m)+'</p>'});
+}
+function drawEdit(c,done){
+  var lock=c.itemsLocked||c.scoreOpen;dirty=false;
+  $('body').innerHTML=
+    '<section class="box"><h2>행사명과 배경</h2><label for="ev">행사명</label><input id="ev" maxlength="60">'+
+      '<p style="margin:14px 0 6px">상단 배경 이미지</p><p class="sub">가로로 긴 이미지가 잘 맞습니다. 올리면 바로 적용됩니다.</p><div class="ctl"><button id="bu">이미지 고르기</button><button id="bd" '+(banner?'':'disabled')+'>배경 지우기</button></div><input id="bf" type="file" accept="image/*" hidden>'+
+      '<label class="ck"><input type="checkbox" id="ht" '+(c.hideTitle?'checked':'')+'>이미지에 행사명이 이미 들어 있어요 (글자를 겹치지 않고 이미지만 표시)</label><div class="err" id="be" role="alert"></div></section>'+
+    '<section class="box"><h2>평가 항목과 배점</h2>'+(lock?'<div class="note">'+(c.itemsLocked?'이미 제출된 점수가 있어 잠겨 있습니다. 시험 점수라면 시트 메뉴의 [시험 기록 지우기]를 누른 뒤 고치세요.':'심사를 마감하면 고칠 수 있습니다.')+'</div>':'<p class="sub">심사위원은 배점을 5단계로 나눈 점수 중에서 고릅니다. 동점이면 맨 위 항목이 높은 팀이 앞섭니다.</p>')+
+      '<div id="li"></div><p id="is" style="margin:10px 0"><b></b></p><button id="ai" '+(lock?'disabled':'')+'>항목 추가</button></section>'+
+    '<div class="two"><section class="box"><h2>팀명</h2><p class="sub">위에서부터 공연 순서대로 적으세요.</p><div id="lt"></div><p style="margin:10px 0 0"><button id="at">팀 추가</button></p></section>'+
+    '<section class="box"><h2>심사위원</h2><p class="sub">이름을 바꿔도 QR 카드는 그대로 쓸 수 있습니다.</p><div id="lj"></div><p style="margin:10px 0 0"><button id="aj">심사위원 추가</button></p></section></div>'+
+    '<section class="box"><h2>심사 점수 계산</h2><label class="ck"><input type="checkbox" id="tr" '+(c.trim?'checked':'')+'>심사 점수에서 최고점과 최저점 빼기 (5명 이상 제출했을 때)</label></section>'+
+    '<div class="save"><div class="err" id="ee" role="alert"></div><button class="main" id="sv">저장</button></div>';
+  $('ev').value=c.event;
+  if(done){$('ee').style.color='var(--golddk)';$('ee').textContent='저장했습니다.'}
+  function inp(cls,v,label,max,off){return '<input class="'+cls+'" aria-label="'+label+'" value="'+esc(v)+'" '+(cls==='num'?'type="number" min="1"':'maxlength="'+max+'"')+(off?' disabled':'')+'>'}
+  function add(box,cls,html,no){var d=document.createElement('div');d.className='row '+cls;d.dataset.no=no||'';d.innerHTML=html;$(box).appendChild(d);
+    var x=d.querySelector('button');if(x)x.onclick=function(){d.remove();touch()};return d}
+  function item(x){return add('li','it',inp('nm',x.name,'항목 이름',30,lock)+inp('num',x.max,'배점',0,lock)+inp('ds',x.desc,'설명',60,lock)+(lock?'':'<button aria-label="항목 삭제">삭제</button>'))}
+  function team(x){return add('lt','',inp('nm',x.name,'팀명',40)+'<button aria-label="팀 삭제">삭제</button>',x.no)}
+  function jud(x){return add('lj','',inp('nm',x.name,'심사위원 이름',40)+'<button aria-label="심사위원 삭제">삭제</button>',x.no)}
+  function sum(){var s=0;each('#li .num',function(n){s+=+n.value||0});$('is').firstChild.textContent='배점 합계 '+Math.round(s*10)/10+'점'}
+  function touch(){dirty=true;$('ee').textContent='';$('ee').style.color='';sum()}
+  c.items.forEach(item);c.teams.forEach(team);c.judges.forEach(jud);sum();
+  $('body').oninput=function(e){if(e.target.type!=='file')touch()};
+  function more(id,fn,x){$(id).onclick=function(){var d=fn(x);touch();d.querySelector('input').focus()}}
+  more('ai',item,{name:'',max:10,desc:''});more('at',team,{name:''});more('aj',jud,{name:''});
+  function grab(q,f){return Array.prototype.map.call(document.querySelectorAll(q),f)}
+  function val(d,k){return d.querySelector(k).value}
+  $('sv').onclick=function(){var b=this;b.disabled=true;b.textContent='저장하는 중…';$('ee').textContent='';$('ee').style.color='';
+    var who=function(d){return{no:+d.dataset.no||0,name:val(d,'.nm')}};
+    call('adminSave',[code,{event:$('ev').value,trim:$('tr').checked,hideTitle:$('ht').checked,
+      items:grab('#li .row',function(d){return{name:val(d,'.nm'),max:+val(d,'.num'),desc:val(d,'.ds')}}),teams:grab('#lt .row',who),judges:grab('#lj .row',who)}],
+      function(r){title=r.event;hideTitle=r.hideTitle;adm.event=r.event;head();if(tab==='edit')drawEdit(r,true)},
+      function(m){b.disabled=false;b.textContent='저장';$('ee').textContent=m.replace('관리자 설정: ','')})};
+  function send(data){$('bu').disabled=$('bd').disabled=true;$('be').textContent='올리는 중…';
+    call('adminBanner',[code,data],function(){banner=data;head();$('bu').disabled=false;$('bd').disabled=!banner;$('be').textContent=''},
+      function(m){$('bu').disabled=false;$('bd').disabled=!banner;$('be').textContent=m.replace('관리자 설정: ','')})}
+  $('bu').onclick=function(){$('bf').click()};$('bd').onclick=function(){send('')};
+  $('bf').onchange=function(){var f=this.files[0];this.value='';if(f)shrink(f,send,function(){$('be').textContent='이미지를 열지 못했습니다. JPG나 PNG 파일로 다시 골라 주세요.'})};
+}
+/* 휴대폰에서도 빨리 뜨도록 올리기 전에 이미지를 줄임 */
+function shrink(f,ok,bad){var u=URL.createObjectURL(f),im=new Image();im.onerror=bad;im.onload=function(){
+  var w=Math.min(1600,im.naturalWidth),q=.86,d,c=document.createElement('canvas');
+  do{c.width=w;c.height=Math.max(1,Math.round(im.naturalHeight*w/im.naturalWidth));var x=c.getContext('2d');x.fillStyle='#14233f';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);
+    d=c.toDataURL('image/jpeg',q);if(q>.6)q-=.08;else w=Math.round(w*.85)}while(d.length>300000&&w>300);
+  URL.revokeObjectURL(u);d.length>900000?bad():ok(d)};im.src=u}
+
+/* ── 카드 인쇄 ── */
+function printTab(){
+  $('body').innerHTML='<div class="np"><p>카드마다 QR이 다릅니다. 한 사람에게 한 장씩 나눠 주세요.</p><div class="tabs"><button id="pj">심사위원 카드</button><button id="pt">관객 투표권</button><button id="pp">인쇄</button></div><p id="pm" class="sub"></p></div><div class="cards" id="cards"></div>';
+  $('pj').onclick=function(){cards('judges')};$('pt').onclick=function(){cards('tickets')};$('pp').onclick=function(){window.print()};
+}
+function qrlib(cb){if(window.QRCode)return cb();var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';s.onload=cb;s.onerror=cb;document.head.appendChild(s)}
+var PAGE=location.href.split(/[?#]/)[0];
+function cards(kind){
+  $('pm').textContent='카드를 만드는 중…';
+  call('adminCards',[code],function(d){qrlib(function(){
+    if(!$('cards'))return;
+    $('cards').innerHTML=d[kind].map(function(x){return '<div class="cardp"><b>'+esc(d.event)+'</b><br>'+(kind==='judges'?esc(x.name)+'님 심사위원 카드':'관객 인기상 투표권 '+x.no+'번')+'<div class="q"></div><code>'+x.code+'</code></div>'}).join('');
+    var bad=!window.QRCode;
+    $('pm').textContent=bad?'QR을 만들지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.':d[kind].length+'장을 만들었습니다.';
+    if(!bad)each('.q',function(q,i){new QRCode(q,{text:PAGE+'#c='+d[kind][i].code,width:224,height:224,correctLevel:QRCode.CorrectLevel.M})});
+  })},function(m){$('pm').textContent=m});
+}
+
+/* ── 발표 화면 ── */
+function stage(kind){
+  call('adminResults',[code],function(r){adm=r;
+    if(kind==='vote'?r.voteOpen:r.scoreOpen)return admin();
+    var steps=[{t:r.event,n:kind==='vote'?'관객 인기상':'심사 결과',s:'화면을 누르면 다음으로 넘어갑니다'}];
+    function add(title,list,k,f){var w=list.filter(function(t){return t.rank===k});if(!w.length)return;
+      steps.push({t:title,n:'두구두구…',s:''});steps.push({t:(w.length>1?'공동 ':'')+title,n:w.map(function(t){return t.name}).join(', '),s:f(w[0])})}
+    if(kind==='vote')add('관객 인기상',r.popular,1,function(t){return t.total+'표'});
+    else [3,2,1].forEach(function(k){add(k+'위',r.jury,k,function(t){return t.avg.toFixed(2)+'점'})});
+    steps.push({t:r.event,n:'축하합니다!',s:''});
+    var i=0,d=document.createElement('div');d.id='stage';document.body.appendChild(d);
+    function draw(){var x=steps[i];d.innerHTML='<button>닫기</button><div class="t">'+esc(x.t)+'</div><div class="n">'+esc(x.n)+'</div><div class="s">'+esc(x.s)+'</div>';d.querySelector('button').onclick=function(e){e.stopPropagation();end()}}
+    function go(n){i=Math.max(0,Math.min(steps.length-1,i+n));draw()}
+    function key(e){if(e.key==='Escape')end();else if(/^( |Enter|ArrowRight|PageDown)$/.test(e.key)){e.preventDefault();go(1)}else if(/^(ArrowLeft|PageUp)$/.test(e.key))go(-1)}
+    function end(){document.removeEventListener('keydown',key);d.remove();admin()}
+    d.onclick=function(){go(1)};document.addEventListener('keydown',key);
+    if(document.activeElement)document.activeElement.blur();
+    draw();
+  },function(m){$('er').textContent=m});
+}
+
+head();
+code=code||keep();
+window.addEventListener('hashchange',function(){location.reload()});
+begin();
+</script>
+</body>
+</html>
