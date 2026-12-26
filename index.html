@@ -40,9 +40,10 @@ var SERVER = 'https://script.google.com/macros/s/AKfycbzzcXQB0XjOJYjaQ9k1AcIOSJT
   .tabs button.on{background:var(--main);border-color:var(--main);color:var(--gold);font-weight:700}
   .item{padding:14px 0;border-bottom:1px solid var(--line)}
   .item header{display:flex;justify-content:space-between;margin-bottom:8px}
-  .lv{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
-  .lv button{padding:8px 0;line-height:1.25}.lv small{display:block;font-size:12px;color:var(--sub)}
-  .lv button.on{background:var(--main);border-color:var(--main);color:var(--gold);font-weight:700}.lv .on small{color:var(--gold)}
+  .item label{font-weight:700}.item .sub{margin:0}
+  .item .r{display:flex;align-items:center;gap:14px}.item .r>div{flex:1;min-width:0}
+  select{font:inherit;font-size:20px;font-weight:700;color:var(--ink);background:#fff;border:1px solid #a89a7c;border-radius:10px;padding:10px 12px;min-height:52px;width:124px}
+  select.on{border-color:var(--main);background:var(--soft)}select:focus-visible{outline:3px solid #b8954f;outline-offset:2px}
   .total{display:flex;justify-content:space-between;font-size:20px;font-weight:700;margin:16px 0}
   .note{background:var(--soft);border-radius:10px;padding:12px 14px;margin:12px 0}
   .err{color:var(--bad);min-height:24px;margin:8px 0}
@@ -81,7 +82,6 @@ var SERVER = 'https://script.google.com/macros/s/AKfycbzzcXQB0XjOJYjaQ9k1AcIOSJT
 var banner = '', hideTitle = false, dirty = false;
 var code = hashCode(), st = null, app = document.getElementById('app');
 var tab = 'score', busy = false, adm = null, timer = null;
-var WORD = ['아쉬움', '보통', '좋음', '아주 좋음', '최고'];
 
 function hashCode(){return ((/[#&]c=([A-Za-z0-9]+)/.exec(location.hash)||[])[1]||'').toUpperCase()}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -145,22 +145,21 @@ function each(q,f){Array.prototype.forEach.call(document.querySelectorAll(q),f)}
 
 function form(no){
   var t=st.teams.filter(function(x){return x.no===no})[0],m=st.mine[no];
-  var lv=st.items.map(function(it,i){return m&&m.pts[i]?Math.round(m.pts[i]/it.max*5):0});
-  var pt=function(i,v){return Math.round(st.items[i].max*v/5*10)/10};
+  var val=st.items.map(function(it,i){return m&&m.pts[i]!==undefined&&m.pts[i]<=it.max?m.pts[i]:null});
   app.innerHTML='<p><button id="back">← 팀 목록</button></p><h1>'+esc(t.name)+'</h1>'+
-    st.items.map(function(it,i){return '<section class="item"><header><b>'+esc(it.name)+'</b><span class="sub">'+it.max+'점 만점</span></header>'+(it.desc?'<p class="sub">'+esc(it.desc)+'</p>':'')+'<div class="lv" role="group" aria-label="'+esc(it.name)+'">'+
-      WORD.map(function(w,k){return '<button data-i="'+i+'" data-v="'+(k+1)+'">'+pt(i,k+1)+'<small>'+w+'</small></button>'}).join('')+'</div></section>'}).join('')+
+    st.items.map(function(it,i){var o='<option value="">선택</option>';for(var k=it.max;k>=0;k--)o+='<option value="'+k+'">'+k+'점</option>';
+      return '<section class="item"><div class="r"><div><label for="p'+i+'">'+esc(it.name)+'</label> <span class="sub">'+it.max+'점 만점</span>'+(it.desc?'<p class="sub">'+esc(it.desc)+'</p>':'')+'</div><select id="p'+i+'" data-i="'+i+'">'+o+'</select></div></section>'}).join('')+
     '<div class="total"><span>합계</span><span id="sum"></span></div><label for="cm">한 줄 평 (선택)</label><textarea id="cm" rows="2" maxlength="100"></textarea><div class="err" id="er" role="alert"></div><button class="main" id="ok">'+(m?'다시 제출':'제출')+'</button>';
   $('cm').value=m?m.comment.replace(/^'/,''):'';
-  function draw(){each('.lv button',function(b){var on=lv[b.dataset.i]===+b.dataset.v;b.className=on?'on':'';b.setAttribute('aria-pressed',on)});
-    $('sum').textContent=Math.round(lv.reduce(function(a,v,i){return a+pt(i,v)},0)*10)/10+'점'}
+  var full=st.items.reduce(function(a,it){return a+it.max},0);
+  function draw(){each('.item select',function(x){x.className=val[x.dataset.i]===null?'':'on'});$('sum').textContent=val.reduce(function(a,v){return a+(v||0)},0)+' / '+full+'점'}
+  each('.item select',function(x){var i=+x.dataset.i;x.value=val[i]===null?'':String(val[i]);x.onchange=function(){val[i]=x.value===''?null:+x.value;$('er').textContent='';draw()}});
   draw();window.scrollTo(0,0);
-  each('.lv button',function(b){b.onclick=function(){lv[b.dataset.i]=+b.dataset.v;draw()}});
   $('back').onclick=judge;
   $('ok').onclick=function(){
-    if(lv.indexOf(0)>=0){$('er').textContent='모든 항목을 선택해 주세요.';return}
+    var e=val.indexOf(null);if(e>=0){$('er').textContent=st.items[e].name+' 점수를 골라 주세요.';$('p'+e).focus();return}
     var b=this;b.disabled=true;b.textContent='저장하는 중…';$('er').textContent='';
-    call('saveScore',[code,no,lv,$('cm').value],function(r){st=r;judge();window.scrollTo(0,0)},function(m){b.disabled=false;b.textContent='다시 제출';$('er').textContent=m});
+    call('savePoints',[code,no,val,$('cm').value],function(r){st=r;judge();window.scrollTo(0,0)},function(m){b.disabled=false;b.textContent='다시 제출';$('er').textContent=m});
   };
 }
 
@@ -195,10 +194,11 @@ function admin(){
   each('.tabs button',function(b){b.onclick=function(){if(!leave())return;dirty=false;tab=b.dataset.t;admin();if(!still())loadAdmin()}});
   each('[data-w]',function(b){b.onclick=function(){if(!leave())return;dirty=false;b.disabled=true;call('adminOpen',[code,b.dataset.w,b.dataset.o==='1'],function(r){adm=r;admin()},function(m){b.disabled=false;$('er').textContent=m})}});
   $('qrs').onclick=function(){if(leave()){dirty=false;qrStage()}};
+  $('qrd').onclick=qrSave;
   each('[data-s]',function(b){b.onclick=function(){if(leave()){dirty=false;stage(b.dataset.s)}}});
   ({jury:juryTab,popular:popTab,progress:progTab,edit:editTab,print:printTab})[tab]();
 }
-function ctl(w,n,open,p){return '<div><b>'+n+'</b>: '+(open?'<span class="tag ok">진행 중</span>':'닫힘')+'<button data-w="'+w+'" data-o="'+(open?0:1)+'">'+(open?'마감하기':'열기')+'</button><button data-s="'+w+'" '+(open?'disabled':'')+'>'+(open?'마감하면 발표할 수 있음':p+' 발표 화면')+'</button>'+(w==='vote'?'<button id="qrs">투표 QR 크게 띄우기</button>':'')+'</div>'}
+function ctl(w,n,open,p){return '<div><b>'+n+'</b>: '+(open?'<span class="tag ok">진행 중</span>':'닫힘')+'<button data-w="'+w+'" data-o="'+(open?0:1)+'">'+(open?'마감하기':'열기')+'</button><button data-s="'+w+'" '+(open?'disabled':'')+'>'+(open?'마감하면 발표할 수 있음':p+' 발표 화면')+'</button>'+(w==='vote'?'<button id="qrs">투표 QR 크게 띄우기</button><button id="qrd">투표 QR 이미지 저장</button>':'')+'</div>'}
 function juryTab(){
   $('body').innerHTML='<div class="scroll"><table><tr><th>순위</th><th>팀</th><th>점수</th><th>제출</th>'+adm.items.map(function(i){return '<th>'+esc(i.name)+'</th>'}).join('')+'</tr>'+
     adm.jury.map(function(t){return '<tr><td class="big">'+(t.rank||'-')+'</td><td>'+esc(t.name)+'</td><td class="big">'+(t.rank?t.avg.toFixed(2):'-')+'</td><td>'+t.count+'/'+adm.judgeCount+'</td>'+t.items.map(function(x){return '<td>'+x.toFixed(1)+'</td>'}).join('')+'</tr>'}).join('')+
@@ -227,7 +227,7 @@ function drawEdit(c,done){
     '<section class="box"><h2>행사명과 배경</h2><label for="ev">행사명</label><input id="ev" maxlength="60">'+
       '<p style="margin:14px 0 6px">상단 배경 이미지</p><p class="sub">가로로 긴 이미지가 잘 맞습니다. 올리면 바로 적용됩니다.</p><div class="ctl"><button id="bu">이미지 고르기</button><button id="bd" '+(banner?'':'disabled')+'>배경 지우기</button></div><input id="bf" type="file" accept="image/*" hidden>'+
       '<label class="ck"><input type="checkbox" id="ht" '+(c.hideTitle?'checked':'')+'>이미지에 행사명이 이미 들어 있어요 (글자를 겹치지 않고 이미지만 표시)</label><div class="err" id="be" role="alert"></div></section>'+
-    '<section class="box"><h2>평가 항목과 배점</h2>'+(lock?'<div class="note">'+(c.itemsLocked?'이미 제출된 점수가 있어 잠겨 있습니다. 시험 점수라면 시트 메뉴의 [시험 기록 지우기]를 누른 뒤 고치세요.':'심사를 마감하면 고칠 수 있습니다.')+'</div>':'<p class="sub">심사위원은 배점을 5단계로 나눈 점수 중에서 고릅니다. 동점이면 맨 위 항목이 높은 팀이 앞섭니다.</p>')+
+    '<section class="box"><h2>평가 항목과 배점</h2>'+(lock?'<div class="note">'+(c.itemsLocked?'이미 제출된 점수가 있어 잠겨 있습니다. 시험 점수라면 시트 메뉴의 [시험 기록 지우기]를 누른 뒤 고치세요.':'심사를 마감하면 고칠 수 있습니다.')+'</div>':'<p class="sub">심사위원은 항목마다 0점부터 배점까지 1점 단위로 고릅니다. 동점이면 맨 위 항목이 높은 팀이 앞섭니다.</p>')+
       '<div id="li"></div><p id="is" style="margin:10px 0"><b></b></p><button id="ai" '+(lock?'disabled':'')+'>항목 추가</button></section>'+
     '<div class="two"><section class="box"><h2>팀명</h2><p class="sub">위에서부터 공연 순서대로 적으세요.</p><div id="lt"></div><p style="margin:10px 0 0"><button id="at">팀 추가</button></p></section>'+
     '<section class="box"><h2>심사위원</h2><p class="sub">이름을 바꿔도 QR 카드는 그대로 쓸 수 있습니다.</p><div id="lj"></div><p style="margin:10px 0 0"><button id="aj">심사위원 추가</button></p></section></div>'+
@@ -284,6 +284,16 @@ function cards(kind){
     $('pm').textContent=bad?'QR을 만들지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.':d[kind].length+'장을 만들었습니다.';
     if(!bad)each('.q',function(q,i){new QRCode(q,{text:PAGE+'#c='+d[kind][i].code,width:224,height:224,correctLevel:QRCode.CorrectLevel.M})});
   })},function(m){$('pm').textContent=m});
+}
+
+/* ── 관객용 QR을 PNG로 저장 (둘레에 흰 여백 포함) ── */
+function qrSave(){
+  qrlib(function(){
+    if(!window.QRCode||!adm.voteCode){$('er').textContent='QR을 만들지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.';return}
+    var b=document.createElement('div');new QRCode(b,{text:PAGE+'#c='+adm.voteCode,width:1110,height:1110,correctLevel:QRCode.CorrectLevel.M});
+    var c=document.createElement('canvas');c.width=c.height=1400;var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,1400,1400);x.drawImage(b.querySelector('canvas'),145,145);
+    c.toBlob(function(f){var a=document.createElement('a');a.href=URL.createObjectURL(f);a.download='vote-qr.png';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},10000)},'image/png');
+  });
 }
 
 /* ── 관객용 QR 큰 화면 ── */
