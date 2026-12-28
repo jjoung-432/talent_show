@@ -75,6 +75,7 @@ var SERVER = 'https://script.google.com/macros/s/AKfycbzzcXQB0XjOJYjaQ9k1AcIOSJT
   .sg .bn small{font-size:.58em;font-weight:500;opacity:.8}
   .sg .bt i{display:block;height:calc(var(--h)*.4);width:var(--w);background:linear-gradient(90deg,color-mix(in oklab,var(--br) 70%,var(--bg)),var(--br));border-radius:0 calc(var(--h)*.2) calc(var(--h)*.2) 0}
   .sg .bv{justify-content:flex-end;font-weight:700;font-variant-numeric:tabular-nums}
+  .sg .bars.only{grid-template-columns:max-content max-content;width:auto;column-gap:3.4cqw;font-size:calc(var(--h)*.5)}.sg .only .bn{max-width:70cqw}.sg .only .bn.one{color:var(--ac)}.sg.lt .only .bn.one{color:var(--ti)}
   .sg .bars .one{font-weight:800;opacity:1}
   .sg .rk.one,.sg .bv.one{color:var(--ac)}.sg.lt .rk.one,.sg.lt .bv.one{color:var(--ti)}
   .sg .bt.one i{height:calc(var(--h)*.54);background:linear-gradient(90deg,color-mix(in oklab,var(--ac) 62%,#7a4300),var(--ac) 60%,color-mix(in oklab,var(--ac) 55%,#fff));box-shadow:0 0 3cqh color-mix(in srgb,var(--ac) 45%,transparent)}
@@ -397,12 +398,18 @@ function parts(n){var m=/^([^()]{1,14})\)\s*(.+)$/.exec(n);return m?{g:m[1].trim
 function width(s){return Array.prototype.reduce.call(s,function(a,c){return a+(c===' '?.3:/[\x00-\x7f]/.test(c)?.62:1)},0)}
 function card(x){
   var w=x.w||[x.n],p=w.map(function(n){return x.w?parts(n):{g:'',n:n}}),len=Math.max.apply(null,p.map(function(q){return width(q.n)}).concat(4));
-  return '<div class="t">'+esc(x.t)+'</div><div class="rule"></div><div class="win'+(p.length>1?' mt':'')+'" style="--c:'+p.length+'">'+p.map(function(q){return (q.g?'<div class="g">'+esc(q.g)+'</div>':'<div class="g"></div>')+'<div class="n" style="--len:'+len.toFixed(2)+'">'+esc(q.n)+'</div>'}).join('')+'</div><div class="s'+(x.w?' pt':'')+'">'+esc(x.s||'')+'</div>'
+  return '<div class="t">'+esc(x.t)+'</div><div class="rule"></div><div class="win'+(p.length>1?' mt':'')+'" style="--c:'+p.length+'">'+p.map(function(q){return (q.g?'<div class="g">'+esc(q.g)+'</div>':'<div class="g"></div>')+'<div class="n" style="--len:'+len.toFixed(2)+'">'+esc(q.n)+'</div>'}).join('')+'</div>'+(x.w&&!x.s?'':'<div class="s'+(x.w?' pt':'')+'">'+esc(x.s||'')+'</div>')
 }
 function bars(list){
   var top=list[0].total||1,sum=list.reduce(function(a,t){return a+t.total},0);
   return '<div class="t">관객 인기상 투표 결과</div><div class="rule"></div><div class="bars" style="--n:'+list.length+'">'+list.map(function(t){var p=parts(t.name),o=(t.rank===1?' one':'')+'" data-r="'+(t.rank||0);
     return '<div class="rk'+o+'">'+(t.rank||'-')+'</div><div class="bn'+o+'">'+(p.g?'<small>'+esc(p.g)+'</small>':'')+'<span>'+esc(p.n)+'</span></div><div class="bt'+o+'"><i style="--w:'+(t.total/top*100)+'%"></i></div><div class="bv'+o+'">'+t.total.toLocaleString()+'표</div>'}).join('')+'</div><div class="s sum">총 '+sum.toLocaleString()+'표</div>'
+}
+/* 심사위원 평가 결과표. 점수를 빼면 순위와 팀명만 */
+function juryTable(list,pt){
+  list=list.filter(function(t){return t.rank});var top=list[0].avg||1;
+  return '<div class="t">심사위원 평가 결과</div><div class="rule"></div><div class="bars'+(pt?'':' only')+'" style="--n:'+list.length+'">'+list.map(function(t){var p=parts(t.name),o=t.rank===1?' one':'';
+    return '<div class="rk'+o+'">'+t.rank+(pt?'':'위')+'</div><div class="bn'+o+'">'+(p.g?'<small>'+esc(p.g)+'</small>':'')+'<span>'+esc(p.n)+'</span></div>'+(pt?'<div class="bt'+o+'"><i style="--w:'+(t.avg/top*100)+'%"></i></div><div class="bv'+o+'">'+t.avg.toFixed(2)+'점</div>':'')}).join('')+'</div>'
 }
 /* 전체 득표 효과. auto: 아래 순위부터 자동 공개, click: 누를 때마다 공개, all: 한꺼번에, none: 없음
    hold면 돌려주는 함수를 부를 때까지 제목만 보여주고 기다림. 재생 중에 또 눌러도 건너뛰지 않음 */
@@ -473,15 +480,16 @@ function stage(kind){
   if(document.activeElement)document.activeElement.blur();
   call('adminResults',[code],function(r){adm=r;
     if(kind==='vote'?!total():r.scoreOpen)return admin();
-    var steps=[{t:r.event,n:kind==='vote'?'관객 인기상':'심사 결과',s:'화면을 누르면 다음으로 넘어갑니다'}];
+    var d0=design(),steps=[{t:r.event,n:kind==='vote'?'관객 인기상':'심사 결과',s:'화면을 누르면 다음으로 넘어갑니다'}];
     function add(title,list,k,f){var w=list.filter(function(t){return t.rank===k});if(!w.length)return;
       steps.push({t:(w.length>1?'공동 ':'')+title,w:w.map(function(t){return t.name}),s:f(w[0]),top:k===1})}
     if(kind==='vote')add('관객 인기상',r.popular,1,function(t){return t.total.toLocaleString()+'표'});
-    else [3,2,1].forEach(function(k){add(k+'위',r.jury,k,function(t){return t.avg.toFixed(2)+'점'})});
+    else [3,2,1].forEach(function(k){add(k+'위',r.jury,k,function(t){return d0.js?t.avg.toFixed(2)+'점':''})});
+    if(kind==='score'&&d0.jt&&r.jury[0].rank)steps.push({html:juryTable(r.jury,d0.js)});
     steps.push({t:r.event,n:'축하합니다!'});
     openStage(function(el,box){
       var i=0;el.classList.add('go');
-      function draw(){Array.prototype.forEach.call(el.querySelectorAll('.cf'),function(c){c.remove()});box.innerHTML=card(steps[i]);if(steps[i].top)confetti(el,design())}
+      function draw(){Array.prototype.forEach.call(el.querySelectorAll('.cf'),function(c){c.remove()});box.innerHTML=steps[i].html||card(steps[i]);if(steps[i].top)confetti(el,design())}
       function go(n){var j=Math.max(0,Math.min(steps.length-1,i+n));if(j!==i){i=j;draw()}}
       function key(e){if(!el.isConnected)return document.removeEventListener('keydown',key);if(/^( |Enter|ArrowRight|PageDown)$/.test(e.key)){e.preventDefault();go(1)}else if(/^(ArrowLeft|PageUp)$/.test(e.key))go(-1)}
       el.onclick=function(){go(1)};document.addEventListener('keydown',key);draw();
@@ -493,25 +501,29 @@ function stage(kind){
 function designTab(){
   var d=design(),img='',newImg,newFont={},view='bars';dirty=false;
   var list=total()?adm.popular:adm.popular.map(function(t,i){return{name:t.name,total:140-i*9,rank:i+1}});
+  /* 아직 심사 점수가 없으면 예시 점수로 미리보기 */
+  var jl=adm.jury[0].rank?adm.jury:adm.jury.map(function(t,i){return{name:t.name,avg:95-i*2.5,rank:i+1}});
   function fonts(id,label){return '<div class="fr"><label for="'+id+'">'+label+'</label><select id="'+id+'">'+FONTS.map(function(f){return '<option value="'+f[0]+'">'+f[1]+'</option>'}).join('')+'<option value="*">내가 가진 글씨체…</option></select></div><div class="own" id="'+id+'w" hidden><button id="'+id+'u">글씨체 파일 올리기 (.ttf, .otf)</button><input type="file" id="'+id+'i" accept=".ttf,.otf,.woff,.woff2" hidden><button id="'+id+'g" style="margin-top:8px">설치된 글씨체에서 고르기</button><div class="fr" id="'+id+'lw" hidden><label for="'+id+'l">목록</label><select id="'+id+'l"></select></div><p class="sub" id="'+id+'m" role="status" style="margin:8px 0 0"></p></div>'}
   function color(id,label){return '<div class="fr"><label for="'+id+'">'+label+'</label><input type="color" id="'+id+'"></div>'}
-  $('body').innerHTML='<div class="dz"><div class="pv"><div class="sg" id="pv"><div class="in"></div></div><div class="tabs" id="vw"><button data-v="bars">전체 득표</button><button data-v="win">1위 발표</button><button data-v="open">시작 화면</button></div></div><div>'+
+  $('body').innerHTML='<div class="dz"><div class="pv"><div class="sg" id="pv"><div class="in"></div></div><div class="tabs" id="vw"><button data-v="bars">전체 득표</button><button data-v="win">1위 발표</button><button data-v="open">시작 화면</button><button data-v="jury">심사 결과</button><button data-v="table">심사 결과표</button></div></div><div>'+
     '<section class="box"><h2>분위기</h2><p class="sub">고르면 배경, 색, 글씨체가 한 번에 바뀝니다.</p><div class="pre">'+Object.keys(LOOK).map(function(k){return '<button data-k="'+k+'"><canvas></canvas><span>'+LOOK[k].n+'</span></button>'}).join('')+'</div></section>'+
     '<section class="box"><h2>배경</h2><p class="sub">글자가 없는 가로 16:9 이미지가 잘 맞습니다.</p><div class="ctl"><button id="di">내 이미지 올리기</button><button id="dp">그림 없이 배경색만</button></div><input type="file" id="df" accept="image/*" hidden>'+
       '<div class="fr" id="sw"><label for="ds">이미지 위에 배경색 덮기</label><input type="range" id="ds" min="0" max="85" step="5"></div><div class="err" id="de" role="alert"></div></section>'+
+    '<section class="box"><h2>심사 결과 발표</h2><label class="ck"><input type="checkbox" id="jt">1위 발표 뒤에 심사위원 평가 결과표(전체 순위) 넣기</label><label class="ck"><input type="checkbox" id="js">점수도 보여주기 (끄면 팀명만)</label></section>'+
     '<section class="box"><h2>전체 득표 효과</h2><div class="fr"><label for="fx">공개 방식</label><select id="fx"><option value="auto">한 번 누르면 한 팀씩 자동으로</option><option value="click">누를 때마다 한 팀씩</option><option value="all">한 번 누르면 한꺼번에</option><option value="none">효과 없음</option></select></div><p style="margin:12px 0 0"><button id="fp">미리 재생</button></p></section>'+
     '<section class="box"><h2>글씨체</h2>'+fonts('ft','제목과 팀명')+fonts('fb','나머지 글자')+'</section>'+
     '<section class="box"><h2>색</h2>'+color('cbg','배경')+color('cti','제목')+color('ctx','글자')+color('cac','1위 강조')+color('cbr','나머지 막대')+'</section></div></div>'+
     '<div class="save"><div class="err" id="ee" role="alert"></div><button class="main" id="sv">저장</button></div>';
   function show(){var p=$('pv');dress(p,d,img);var w=list.filter(function(t){return t.rank===1});
-    p.querySelector('.in').innerHTML=view==='bars'?bars(list):card(view==='win'?{t:'관객 인기상',w:w.map(function(t){return t.name}),s:w[0].total.toLocaleString()+'표'}:{t:adm.event,n:'관객 인기상',s:'화면을 누르면 다음으로 넘어갑니다'});
+    p.querySelector('.in').innerHTML=view==='bars'?bars(list):view==='table'?juryTable(jl,d.js):view==='jury'?card({t:'1위',w:[jl[0].name],s:d.js?jl[0].avg.toFixed(2)+'점':''}):card(view==='win'?{t:'관객 인기상',w:w.map(function(t){return t.name}),s:w[0].total.toLocaleString()+'표'}:{t:adm.event,n:'관객 인기상',s:'화면을 누르면 다음으로 넘어갑니다'});
     each('#vw button',function(b){b.className=b.dataset.v===view?'on':''});each('.pre button',function(b){b.className=b.dataset.k===d.kind?'on':''});$('sw').hidden=d.kind!=='image';$('sw').style.display=d.kind==='image'?'':'none'}
-  function fill(){$('fx').value=d.fx||'auto';['bg','ti','tx','ac','br'].forEach(function(k){$('c'+k).value=d[k]});$('ds').value=d.shade;
+  function fill(){$('js').checked=!!d.js;$('jt').checked=!!d.jt;$('fx').value=d.fx||'auto';['bg','ti','tx','ac','br'].forEach(function(k){$('c'+k).value=d[k]});$('ds').value=d.shade;
     ['ft','fb'].forEach(function(k){var has=!d[k+'f']&&FONTS.some(function(f){return f[0]===d[k]});$(k).value=has?d[k]:'*';$(k+'w').style.display=has?'none':'';$(k+'w').hidden=has;$(k+'m').style.color='';$(k+'m').textContent=has?'':'지금 글씨체: '+d[k]})}
   function ch(){dirty=true;$('ee').textContent='';$('ee').style.color='';show()}
   var pstep=null;function replay(){view='bars';show();each('#pv .cf',function(c){c.remove()});pstep=playBars($('pv'),$('pv').querySelector('.in'),d)}
+  $('js').onchange=function(){d.js=this.checked;view=d.jt?'table':'jury';ch()};$('jt').onchange=function(){d.jt=this.checked;view=d.jt?'table':'jury';ch()};
   $('fx').onchange=function(){d.fx=this.value;ch();replay()};$('fp').onclick=replay;$('pv').onclick=function(){if(pstep&&d.fx==='click')pstep()};
-  each('.pre button',function(b){paint(b.querySelector('canvas'),look(b.dataset.k));b.onclick=function(){var fx=d.fx;newFont={};d=look(b.dataset.k);d.fx=fx||'auto';fill();ch()}});
+  each('.pre button',function(b){paint(b.querySelector('canvas'),look(b.dataset.k));b.onclick=function(){var fx=d.fx,js=d.js,jt=d.jt;newFont={};d=look(b.dataset.k);d.js=js;d.jt=jt;d.fx=fx||'auto';fill();ch()}});
   each('#vw button',function(b){b.onclick=function(){view=b.dataset.v;show()}});
   ['bg','ti','tx','ac','br'].forEach(function(k){$('c'+k).oninput=function(){d[k]=this.value;ch()}});
   ['ft','fb'].forEach(function(k){$(k).onchange=function(){var own=this.value==='*';$(k+'w').hidden=!own;$(k+'w').style.display=own?'':'none';if(!own){d[k]=this.value;d[k+'f']='';delete newFont[k];ch()}};
