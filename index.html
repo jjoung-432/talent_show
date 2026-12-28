@@ -405,12 +405,12 @@ function bars(list){
     return '<div class="rk'+o+'">'+(t.rank||'-')+'</div><div class="bn'+o+'">'+(p.g?'<small>'+esc(p.g)+'</small>':'')+'<span>'+esc(p.n)+'</span></div><div class="bt'+o+'"><i style="--w:'+(t.total/top*100)+'%"></i></div><div class="bv'+o+'">'+t.total.toLocaleString()+'표</div>'}).join('')+'</div><div class="s sum">총 '+sum.toLocaleString()+'표</div>'
 }
 /* 전체 득표 효과. auto: 아래 순위부터 자동 공개, click: 누를 때마다 공개, all: 한꺼번에, none: 없음
-   돌려주는 함수를 부르면 다음 순위로 넘어감(auto, all에서는 끝까지 바로 보여줌) */
-function playBars(el,box,d){
+   hold면 돌려주는 함수를 부를 때까지 제목만 보여주고 기다림. 재생 중에 또 눌러도 건너뛰지 않음 */
+function playBars(el,box,d,hold){
   var fx=d.fx||'auto',mark=box.firstChild;if(fx==='none')return function(){};
   function live(){return box.isConnected&&box.firstChild===mark}
   function arr(q){return Array.prototype.slice.call(box.querySelectorAll(q))}
-  var all=arr('.bars>*'),sum=box.querySelector('.sum'),order=[],timer=null,runs=[];
+  var all=arr('.bars>*'),sum=box.querySelector('.sum'),order=[],runs=[];
   arr('.bv').forEach(function(v){v.style.minWidth=v.offsetWidth+'px'}); /* 숫자가 올라가는 동안 칸이 흔들리지 않게 */
   arr('.bt').forEach(function(b){var i=b.firstChild,v=b.nextSibling;b.full=parseFloat(i.style.getPropertyValue('--w'));v.num=+v.textContent.replace(/\D/g,'');i.style.setProperty('--w','0%');v.textContent='0표'});
   all.forEach(function(n){n.classList.add('wait');var r=+n.dataset.r;if(order.indexOf(r)<0)order.push(r)});sum.classList.add('wait');
@@ -421,18 +421,18 @@ function playBars(el,box,d){
     function put(k){b.forEach(function(n){n.firstChild.style.setProperty('--w',n.full*k+'%');n.nextSibling.textContent=Math.round(n.nextSibling.num*k).toLocaleString()+'표'})}
     run.end=function(){if(run.done)return;run.done=1;put(1);if(!order.length&&live()){sum.classList.remove('wait');if(first)confetti(el,d,true)}};
     (function f(t){if(run.done||!live())return;var k=Math.min(1,Math.max(0,t-t0)/ms);put(1-Math.pow(1-k,3));k<1?requestAnimationFrame(f):run.end()})(t0)}
-  function next(){if(!live()||!order.length)return;open(order.shift());if(fx==='auto'&&order.length)timer=setTimeout(next,order[0]===1?2300:1350)}
-  if(fx!=='click')timer=setTimeout(next,700);
+  function next(){if(!live()||!order.length)return;open(order.shift());if(fx==='auto'&&order.length)setTimeout(next,order[0]===1?2300:1350)}
+  if(fx!=='click'&&!hold)setTimeout(next,700);
   return function(){
     if(fx==='click'){runs.forEach(function(r){if(!r.done)r.end()});return next()}
-    clearTimeout(timer);var left=order;order=[];runs.forEach(function(r){r.end()});left.forEach(function(g){open(g,true)});
+    if(hold){hold=false;next()}
   };
 }
 
 /* 큰 화면 열기. 배경 이미지를 쓰면 먼저 받아 옴 */
 function openStage(done){
   var d=design();
-  function go(img){var el=document.createElement('div');el.id='stage';el.innerHTML='<div class="in"></div><button>닫기</button>';document.body.appendChild(el);dress(el,d,img);
+  function go(img){if($('stage'))return;var el=document.createElement('div');el.id='stage';el.innerHTML='<div class="in"></div><button>닫기</button>';document.body.appendChild(el);dress(el,d,img);
     function key(e){if(e.key==='Escape')end()}
     function end(){document.removeEventListener('keydown',key);el.remove();admin()}
     el.querySelector('button').onclick=function(e){e.stopPropagation();end()};document.addEventListener('keydown',key);
@@ -457,22 +457,25 @@ function confetti(el,d,force){
 
 /* 전체 득표 화면 */
 function allStage(){
+  if(document.activeElement)document.activeElement.blur();
   call('adminResults',[code],function(r){adm=r;if(!total())return admin();
     openStage(function(el,box){var d=design();box.innerHTML=bars(adm.popular);
       /* 글씨체를 다 받은 뒤 시작해야 칸 너비가 맞음 (최대 2초만 기다림) */
-      var step=null,on=false;function start(){if(on||!el.isConnected)return;on=true;step=playBars(el,box,d);box.style.visibility=''}
+      var step=null,on=false,early=false;function push(){if(step)step();else early=true}
+      function start(){if(on||!el.isConnected)return;on=true;step=playBars(el,box,d,true);box.style.visibility='';if(early)step()}
       box.style.visibility='hidden';setTimeout(start,2000);if(document.fonts)document.fonts.ready.then(function(){setTimeout(start,150)});else start();
-      function key(e){if(!el.isConnected)return document.removeEventListener('keydown',key);if(/^( |Enter|ArrowRight|PageDown)$/.test(e.key)){e.preventDefault();if(step)step()}}
-      el.onclick=function(){if(step)step()};document.addEventListener('keydown',key)})},function(m){$('er').textContent=m});
+      function key(e){if(!el.isConnected)return document.removeEventListener('keydown',key);if(/^( |Enter|ArrowRight|PageDown)$/.test(e.key)){e.preventDefault();if(!e.repeat)push()}}
+      el.onclick=push;document.addEventListener('keydown',key)})},function(m){$('er').textContent=m});
 }
 
 /* 순서대로 공개하는 발표 화면 */
 function stage(kind){
+  if(document.activeElement)document.activeElement.blur();
   call('adminResults',[code],function(r){adm=r;
     if(kind==='vote'?!total():r.scoreOpen)return admin();
     var steps=[{t:r.event,n:kind==='vote'?'관객 인기상':'심사 결과',s:'화면을 누르면 다음으로 넘어갑니다'}];
     function add(title,list,k,f){var w=list.filter(function(t){return t.rank===k});if(!w.length)return;
-      steps.push({t:title,n:'두구두구…'});steps.push({t:(w.length>1?'공동 ':'')+title,w:w.map(function(t){return t.name}),s:f(w[0]),top:k===1})}
+      steps.push({t:(w.length>1?'공동 ':'')+title,w:w.map(function(t){return t.name}),s:f(w[0]),top:k===1})}
     if(kind==='vote')add('관객 인기상',r.popular,1,function(t){return t.total.toLocaleString()+'표'});
     else [3,2,1].forEach(function(k){add(k+'위',r.jury,k,function(t){return t.avg.toFixed(2)+'점'})});
     steps.push({t:r.event,n:'축하합니다!'});
@@ -496,7 +499,7 @@ function designTab(){
     '<section class="box"><h2>분위기</h2><p class="sub">고르면 배경, 색, 글씨체가 한 번에 바뀝니다.</p><div class="pre">'+Object.keys(LOOK).map(function(k){return '<button data-k="'+k+'"><canvas></canvas><span>'+LOOK[k].n+'</span></button>'}).join('')+'</div></section>'+
     '<section class="box"><h2>배경</h2><p class="sub">글자가 없는 가로 16:9 이미지가 잘 맞습니다.</p><div class="ctl"><button id="di">내 이미지 올리기</button><button id="dp">그림 없이 배경색만</button></div><input type="file" id="df" accept="image/*" hidden>'+
       '<div class="fr" id="sw"><label for="ds">이미지 위에 배경색 덮기</label><input type="range" id="ds" min="0" max="85" step="5"></div><div class="err" id="de" role="alert"></div></section>'+
-    '<section class="box"><h2>전체 득표 효과</h2><div class="fr"><label for="fx">공개 방식</label><select id="fx"><option value="auto">한 팀씩 자동으로</option><option value="click">누를 때마다 한 팀씩</option><option value="all">한꺼번에 차오르기</option><option value="none">효과 없음</option></select></div><p style="margin:12px 0 0"><button id="fp">미리 재생</button></p></section>'+
+    '<section class="box"><h2>전체 득표 효과</h2><div class="fr"><label for="fx">공개 방식</label><select id="fx"><option value="auto">한 번 누르면 한 팀씩 자동으로</option><option value="click">누를 때마다 한 팀씩</option><option value="all">한 번 누르면 한꺼번에</option><option value="none">효과 없음</option></select></div><p style="margin:12px 0 0"><button id="fp">미리 재생</button></p></section>'+
     '<section class="box"><h2>글씨체</h2>'+fonts('ft','제목과 팀명')+fonts('fb','나머지 글자')+'</section>'+
     '<section class="box"><h2>색</h2>'+color('cbg','배경')+color('cti','제목')+color('ctx','글자')+color('cac','1위 강조')+color('cbr','나머지 막대')+'</section></div></div>'+
     '<div class="save"><div class="err" id="ee" role="alert"></div><button class="main" id="sv">저장</button></div>';
