@@ -129,7 +129,7 @@ function head(){var d=$('hd');d.className='np'+(banner?' pic':'');d.style.backgr
 /* 접속이 몰려 실패하면 조금씩 더 쉬면서 여섯 번까지 다시 시도 */
 function call(fn,args,ok,fail,n){
   n=n||0;
-  var ac=window.AbortController?new AbortController():null,tm=ac&&setTimeout(function(){ac.abort()},30000);
+  var ac=window.AbortController?new AbortController():null,tm=ac&&setTimeout(function(){ac.abort()},/^adminFont/.test(fn)?150000:30000);
   /* 구글 로그인 정보를 보내지 않으므로(omit) 계정이 여러 개여도 상관없음 */
   fetch(SERVER.trim(),{method:'POST',signal:ac?ac.signal:undefined,credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({f:fn,a:args})})
   .then(function(r){return r.json()}).then(function(r){if(r.e)throw new Error(r.e);return r.v})
@@ -213,6 +213,7 @@ function admin(){
     '<div><b>관객 인기상</b>: 텔레그램 '+total()+'표<button data-s="vote" '+(total()?'':'disabled')+'>인기상 발표 화면</button><button id="all" '+(total()?'':'disabled')+'>전체 득표 화면</button></div></div>'+
     '<div class="err" id="er" role="alert"></div><div class="tabs">'+tabs.map(function(t){return '<button data-t="'+t[0]+'" class="'+(t[0]===tab?'on':'')+'">'+t[1]+'</button>'}).join('')+'</div></div><div id="body"></div>';
   each('.tabs button',function(b){b.onclick=function(){if(!leave())return;dirty=false;tab=b.dataset.t;admin();if(!still())loadAdmin()}});
+  upFonts(design()).catch(function(){});
   each('[data-w]',function(b){b.onclick=function(){if(!leave())return;dirty=false;b.disabled=true;var open=b.dataset.o==='1';
     function bad(m){b.disabled=false;$('er').textContent=m}
     call('adminOpen',[code,'score',open],function(r){adm=r;admin()},bad)}});
@@ -332,10 +333,24 @@ var OWN={};
 function safeFont(f){return String(f).replace(/[^0-9A-Za-z가-힣 _\-]/g,'').trim().slice(0,40)}
 function own(f){f=safeFont(f);if(!f||OWN[f])return;OWN[f]=1;var e=document.createElement('style');e.textContent='@font-face{font-family:"own '+f+'";src:local("'+f+'");font-weight:100 900}';document.head.appendChild(e)}
 function stack(f){return FONTS.some(function(x){return x[0]===f})?'"'+f+'"':'"'+f+'","own '+f+'"'}
-/* 정말 설치돼 있는지 글자 너비로 확인 */
-function hasFont(f,cb){f=safeFont(f);if(!f)return cb(false);own(f);
-  function test(){var x=document.createElement('canvas').getContext('2d'),t='가나다 ABC mWil 0123',ok=['monospace','serif','sans-serif'].filter(function(b){x.font='72px '+b;var w=x.measureText(t).width;x.font='72px "'+f+'","own '+f+'",'+b;return Math.abs(x.measureText(t).width-w)>.5}).length;cb(ok>=2)}
-  var l=document.fonts&&document.fonts.load?document.fonts.load('72px "own '+f+'"','가A'):null;l?l.then(test,test):test()}
+/* 직접 올린 글씨체 파일. 이름으로 찾지 않고 파일 내용을 바로 읽어 등록하므로 설치 여부와 상관없음 */
+var UP={};
+function addFont(id,buf){var f=new FontFace('up '+id,buf,{weight:'100 900'});return f.load().then(function(){document.fonts.add(f);UP[id]=true})}
+function pipe(buf,T,k){return new Response(new Blob([buf]).stream().pipeThrough(new T(k))).arrayBuffer()}
+function pack(buf){return pipe(buf,CompressionStream,'gzip').then(function(z){return new Promise(function(ok,no){var r=new FileReader();r.onload=function(){ok(String(r.result).split(',')[1])};r.onerror=no;r.readAsDataURL(new Blob([z]))})})}
+function unpack(t){var b=atob(t),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return pipe(a,DecompressionStream,'gzip')}
+/* 한 번 받은 글씨체는 이 컴퓨터에 저장해 두고 다음부터 바로 씀 */
+function idb(mode,run){return new Promise(function(ok){try{var q=indexedDB.open('jj_font',1);q.onupgradeneeded=function(){q.result.createObjectStore('f')};q.onerror=function(){ok()};
+  q.onsuccess=function(){try{var t=q.result.transaction('f',mode),r=run(t.objectStore('f'));t.oncomplete=function(){ok(r&&r.result)};t.onerror=t.onabort=function(){ok()}}catch(e){ok()}}}catch(e){ok()}})}
+function keepFont(slot,v,buf){return idb('readwrite',function(s){return s.put({v:v,b:buf},slot)})}
+var FP={};
+function upFont(slot,v){
+  if(!v||UP[v])return Promise.resolve();if(FP[v])return FP[v];
+  return FP[v]=idb('readonly',function(s){return s.get(slot)}).then(function(c){if(c&&c.v===v)return addFont(v,c.b);
+    return new Promise(function(ok,no){call('adminFontGet',[code,slot],ok,no,5)}).then(function(r){if(r.v!==v)throw new Error('font');return unpack(r.d)}).then(function(b){return addFont(v,b).then(function(){keepFont(slot,v,b)})})
+  }).catch(function(e){delete FP[v];throw e});
+}
+function upFonts(d){return Promise.all([upFont('ft',d.ftf),upFont('fb',d.fbf)])}
 
 /* 배경 그림을 고른 색으로 직접 그림 */
 function paint(c,d){
@@ -369,9 +384,9 @@ function paint(c,d){
 }
 /* 디자인을 화면(또는 미리보기)에 입힘 */
 function dress(el,d,img){
-  font(d.ft);font(d.fb);var x=FONTS.filter(function(y){return y[0]===d.ft})[0];
+  if(!d.ftf)font(d.ft);if(!d.fbf)font(d.fb);var x=!d.ftf&&FONTS.filter(function(y){return y[0]===d.ft})[0];
   el.classList.add('sg');el.classList.toggle('lt',light(d.bg));
-  var v={bg:d.bg,ti:d.ti,tx:d.tx,ac:d.ac,br:d.br,ft:stack(d.ft),fb:stack(d.fb),wt:x?x[3]:700,sh:d.kind==='image'&&img?d.shade/100:0};
+  var v={bg:d.bg,ti:d.ti,tx:d.tx,ac:d.ac,br:d.br,ft:d.ftf?'"up '+d.ftf+'"':stack(d.ft),fb:d.fbf?'"up '+d.fbf+'"':stack(d.fb),wt:x?x[3]:700,sh:d.kind==='image'&&img?d.shade/100:0};
   Object.keys(v).forEach(function(k){el.style.setProperty('--'+k,v[k])});
   Array.prototype.forEach.call(el.querySelectorAll('.bgi,.shade'),function(n){n.remove()});
   var b=null;if(d.kind==='image'){if(img){b=document.createElement('img');b.alt='';b.src=img}}else if(d.kind!=='plain'){b=document.createElement('canvas');paint(b,d)}
@@ -422,7 +437,10 @@ function openStage(done){
     function end(){document.removeEventListener('keydown',key);el.remove();admin()}
     el.querySelector('button').onclick=function(e){e.stopPropagation();end()};document.addEventListener('keydown',key);
     if(document.activeElement)document.activeElement.blur();done(el,el.querySelector('.in'))}
-  stageImg(d,go,function(){go('')});
+  /* 글씨체와 배경이 준비되면 열기. 오래 걸리면 기본 글씨체로라도 열기 */
+  var on=false;function ready(){if(on)return;on=true;stageImg(d,go,function(){go('')})}
+  $('er').textContent=(d.ftf&&!UP[d.ftf])||(d.fbf&&!UP[d.fbf])?'글씨체를 받아오는 중입니다…':'';
+  setTimeout(ready,20000);upFonts(d).then(ready,ready);
 }
 function stageImg(d,ok,bad){
   if(d.kind!=='image'||!d.img)return ok('');
@@ -470,9 +488,9 @@ function stage(kind){
 
 /* ── 화면 꾸미기 ── */
 function designTab(){
-  var d=design(),img='',newImg,view='bars';dirty=false;
+  var d=design(),img='',newImg,newFont={},view='bars';dirty=false;
   var list=total()?adm.popular:adm.popular.map(function(t,i){return{name:t.name,total:140-i*9,rank:i+1}});
-  function fonts(id,label){return '<div class="fr"><label for="'+id+'">'+label+'</label><select id="'+id+'">'+FONTS.map(function(f){return '<option value="'+f[0]+'">'+f[1]+'</option>'}).join('')+'<option value="*">내 컴퓨터 글씨체…</option></select></div><div class="own" id="'+id+'w" hidden><button id="'+id+'g">설치된 글씨체 목록 불러오기</button><div class="fr" id="'+id+'lw" hidden><label for="'+id+'l">목록에서 고르기</label><select id="'+id+'l"></select></div><div class="fr"><label for="'+id+'x">이름 직접 적기</label><input type="text" id="'+id+'x" maxlength="40" placeholder="예: 맑은 고딕"></div><p class="sub" id="'+id+'m" role="status" style="margin:8px 0 0"></p></div>'}
+  function fonts(id,label){return '<div class="fr"><label for="'+id+'">'+label+'</label><select id="'+id+'">'+FONTS.map(function(f){return '<option value="'+f[0]+'">'+f[1]+'</option>'}).join('')+'<option value="*">내가 가진 글씨체…</option></select></div><div class="own" id="'+id+'w" hidden><button id="'+id+'u">글씨체 파일 올리기 (.ttf, .otf)</button><input type="file" id="'+id+'i" accept=".ttf,.otf,.woff,.woff2" hidden><button id="'+id+'g" style="margin-top:8px">설치된 글씨체에서 고르기</button><div class="fr" id="'+id+'lw" hidden><label for="'+id+'l">목록</label><select id="'+id+'l"></select></div><p class="sub" id="'+id+'m" role="status" style="margin:8px 0 0"></p></div>'}
   function color(id,label){return '<div class="fr"><label for="'+id+'">'+label+'</label><input type="color" id="'+id+'"></div>'}
   $('body').innerHTML='<div class="dz"><div class="pv"><div class="sg" id="pv"><div class="in"></div></div><div class="tabs" id="vw"><button data-v="bars">전체 득표</button><button data-v="win">1위 발표</button><button data-v="open">시작 화면</button></div></div><div>'+
     '<section class="box"><h2>분위기</h2><p class="sub">고르면 배경, 색, 글씨체가 한 번에 바뀝니다.</p><div class="pre">'+Object.keys(LOOK).map(function(k){return '<button data-k="'+k+'"><canvas></canvas><span>'+LOOK[k].n+'</span></button>'}).join('')+'</div></section>'+
@@ -486,35 +504,44 @@ function designTab(){
     p.querySelector('.in').innerHTML=view==='bars'?bars(list):card(view==='win'?{t:'관객 인기상',w:w.map(function(t){return t.name}),s:w[0].total.toLocaleString()+'표'}:{t:adm.event,n:'관객 인기상',s:'화면을 누르면 다음으로 넘어갑니다'});
     each('#vw button',function(b){b.className=b.dataset.v===view?'on':''});each('.pre button',function(b){b.className=b.dataset.k===d.kind?'on':''});$('sw').hidden=d.kind!=='image';$('sw').style.display=d.kind==='image'?'':'none'}
   function fill(){$('fx').value=d.fx||'auto';['bg','ti','tx','ac','br'].forEach(function(k){$('c'+k).value=d[k]});$('ds').value=d.shade;
-    ['ft','fb'].forEach(function(k){var has=FONTS.some(function(f){return f[0]===d[k]});$(k).value=has?d[k]:'*';$(k+'w').style.display=has?'none':'';$(k+'w').hidden=has;if(!has)$(k+'x').value=d[k]})}
+    ['ft','fb'].forEach(function(k){var has=!d[k+'f']&&FONTS.some(function(f){return f[0]===d[k]});$(k).value=has?d[k]:'*';$(k+'w').style.display=has?'none':'';$(k+'w').hidden=has;$(k+'m').style.color='';$(k+'m').textContent=has?'':'지금 글씨체: '+d[k]})}
   function ch(){dirty=true;$('ee').textContent='';$('ee').style.color='';show()}
   var pstep=null;function replay(){view='bars';show();each('#pv .cf',function(c){c.remove()});pstep=playBars($('pv'),$('pv').querySelector('.in'),d)}
   $('fx').onchange=function(){d.fx=this.value;ch();replay()};$('fp').onclick=replay;$('pv').onclick=function(){if(pstep&&d.fx==='click')pstep()};
-  each('.pre button',function(b){paint(b.querySelector('canvas'),look(b.dataset.k));b.onclick=function(){var fx=d.fx;d=look(b.dataset.k);d.fx=fx||'auto';fill();ch()}});
+  each('.pre button',function(b){paint(b.querySelector('canvas'),look(b.dataset.k));b.onclick=function(){var fx=d.fx;newFont={};d=look(b.dataset.k);d.fx=fx||'auto';fill();ch()}});
   each('#vw button',function(b){b.onclick=function(){view=b.dataset.v;show()}});
   ['bg','ti','tx','ac','br'].forEach(function(k){$('c'+k).oninput=function(){d[k]=this.value;ch()}});
-  ['ft','fb'].forEach(function(k){$(k).onchange=function(){var own=this.value==='*';$(k+'w').hidden=!own;$(k+'w').style.display=own?'':'none';if(own)$(k+'x').focus();else{d[k]=this.value;ch()}};
-    var wait=null;
-    function say(m,ok){$(k+'m').textContent=m;$(k+'m').style.color=ok?'var(--golddk)':'var(--bad)'}
-    function use(v){d[k]=v;ch();hasFont(v,function(ok){if($(k+'m')&&d[k]===v)say(ok?'적용됐습니다: '+v:'이 컴퓨터에서 "'+v+'" 글씨체를 찾지 못했습니다. 목록에서 골라 주세요.',ok)})}
-    $(k+'x').oninput=function(){var v=safeFont(this.value);clearTimeout(wait);if(v)wait=setTimeout(function(){if($(k+'x'))use(v)},500)};
-    $(k+'l').onchange=function(){if(this.value){$(k+'x').value=this.value;use(this.value)}};
+  ['ft','fb'].forEach(function(k){$(k).onchange=function(){var own=this.value==='*';$(k+'w').hidden=!own;$(k+'w').style.display=own?'':'none';if(!own){d[k]=this.value;d[k+'f']='';delete newFont[k];ch()}};
+    var faces=[];
+    function say(m,ok){if(!$(k+'m'))return;$(k+'m').textContent=m;$(k+'m').style.color=ok?'var(--golddk)':'var(--bad)'}
+    function take(name,blob){say('글씨체를 읽는 중…',true);var id='f'+Date.now();
+      return blob.arrayBuffer().then(function(b){var c=b.slice(0);return addFont(id,b).then(function(){if(!$(k+'m'))return;newFont[k]={id:id,b:c};d[k]=safeFont(name)||'내 글씨체';d[k+'f']=id;ch();say('적용됐습니다: '+name+'. 아래 [저장]을 눌러야 발표 화면에 반영됩니다.',true)})})
+        .catch(function(){say('이 글씨체 파일은 읽을 수 없습니다. 압축(zip)을 풀었는지, .ttf나 .otf 파일인지 확인해 주세요.')})}
+    $(k+'u').onclick=function(){$(k+'i').click()};
+    $(k+'i').onchange=function(){var f=this.files[0];this.value='';if(f)take(f.name.replace(/\.[^.]+$/,''),f)};
+    $(k+'l').onchange=function(){var f=faces[this.value];if(f)f.blob().then(function(b){return take(f.fullName,b)},function(){say('이 글씨체는 목록에서 읽을 수 없습니다. [글씨체 파일 올리기]로 파일을 직접 골라 주세요.')})};
     $(k+'g').onclick=function(){var b=this;
-      if(!window.queryLocalFonts)return say('이 브라우저에서는 목록을 볼 수 없습니다. 컴퓨터의 크롬이나 엣지로 열어 주세요.');
+      if(!window.queryLocalFonts)return say('이 브라우저에서는 목록을 볼 수 없습니다. [글씨체 파일 올리기]를 써 주세요.');
       b.disabled=true;window.queryLocalFonts().then(function(a){if(!$(k+'l'))return;b.disabled=false;
-        var n=a.map(function(f){return f.family}).filter(function(f,i,z){return z.indexOf(f)===i&&safeFont(f)===f}).sort(function(x,y){return x.localeCompare(y,'ko')});
-        if(!n.length)return say('글씨체 목록을 받지 못했습니다. 주소창 왼쪽 아이콘에서 [글꼴] 권한을 허용한 뒤 다시 눌러 주세요.');
-        $(k+'l').innerHTML='<option value="">'+n.length+'개 중에서 고르기</option>'+n.map(function(f){return '<option>'+esc(f)+'</option>'}).join('');$(k+'lw').hidden=false;$(k+'l').focus();say('목록에서 글씨체를 골라 주세요.',true)},
-      function(){if(!$(k+'l'))return;b.disabled=false;say('글씨체 권한이 막혀 있습니다. 주소창 왼쪽 아이콘에서 [글꼴] 권한을 허용한 뒤 다시 눌러 주세요.')})}});
+        faces=a.slice().sort(function(x,y){return x.fullName.localeCompare(y.fullName,'ko')});
+        if(!faces.length)return say('글씨체 목록을 받지 못했습니다. [글씨체 파일 올리기]로 파일을 직접 골라 주세요.');
+        $(k+'l').innerHTML='<option value="">'+faces.length+'개 중에서 고르기</option>'+faces.map(function(f,i){return '<option value="'+i+'">'+esc(f.fullName)+'</option>'}).join('');$(k+'lw').hidden=false;$(k+'l').focus();say('목록에서 글씨체를 골라 주세요.',true)},
+      function(){if(!$(k+'l'))return;b.disabled=false;say('글꼴 권한이 막혀 있습니다. [글씨체 파일 올리기]로 파일을 직접 골라 주세요.')})}});
   $('ds').oninput=function(){d.shade=+this.value;ch()};
   $('dp').onclick=function(){d.kind='plain';ch()};
   $('di').onclick=function(){$('df').click()};
   $('df').onchange=function(){var f=this.files[0];this.value='';if(!f)return;$('de').textContent='';
     shrink(f,function(b){img=newImg=b;d.kind='image';ch()},function(){$('de').textContent='이미지를 열지 못했습니다. JPG나 PNG 파일로 다시 골라 주세요.'},1920,880000)};
+  /* 새 글씨체 파일을 먼저 올리고, 그다음 디자인을 저장 */
+  function sendFonts(ok,bad){var k=Object.keys(newFont)[0];if(!k)return ok();var n=newFont[k];
+    $('sv').textContent='글씨체를 올리는 중… (1분쯤 걸릴 수 있음)';
+    pack(n.b).then(function(t){if(t.length>13000000)return bad('글씨체 파일이 너무 큽니다. 굵기가 하나만 든 파일로 골라 주세요.');
+      call('adminFont',[code,k,t],function(v){addFont(v,n.b.slice(0)).then(function(){keepFont(k,v,n.b);d[k+'f']=v;delete newFont[k];sendFonts(ok,bad)})},bad,5)}).catch(function(){bad('글씨체를 올리지 못했습니다. 크롬이나 엣지 최신 버전에서 다시 해 주세요.')})}
   $('sv').onclick=function(){var b=this;b.disabled=true;b.textContent='저장하는 중…';$('ee').textContent='';
-    call('adminDesign',[code,d].concat(newImg&&d.kind==='image'?[newImg]:[]),function(r){b.disabled=false;b.textContent='저장';adm.design=r;d=design();if(newImg&&d.kind==='image')stImg={v:d.img,d:newImg};newImg=undefined;dirty=false;$('ee').style.color='var(--golddk)';$('ee').textContent='저장했습니다. 발표 화면에 바로 적용됩니다.'},
-      function(m){b.disabled=false;b.textContent='저장';$('ee').textContent=/잘못된 요청/.test(m)?'Apps Script에 새 Code.gs가 아직 배포되지 않았습니다. 배포 관리에서 새 버전으로 배포한 뒤 다시 저장해 주세요.':m.replace('관리자 설정: ','')})};
-  fill();show();stageImg(d,function(b){if(b&&!img&&$('pv')){img=b;show()}},function(m){if($('de'))$('de').textContent=m});
+    function bad(m){if(!$('sv'))return;b.disabled=false;b.textContent='저장';$('ee').textContent=/잘못된 요청/.test(m)?'Apps Script에 새 Code.gs가 아직 배포되지 않았습니다. 배포 관리에서 새 버전으로 배포한 뒤 다시 저장해 주세요.':m.replace('관리자 설정: ','')}
+    sendFonts(function(){b.textContent='저장하는 중…';call('adminDesign',[code,d].concat(newImg&&d.kind==='image'?[newImg]:[]),function(r){b.disabled=false;b.textContent='저장';adm.design=r;d=design();if(newImg&&d.kind==='image')stImg={v:d.img,d:newImg};newImg=undefined;dirty=false;$('ee').style.color='var(--golddk)';$('ee').textContent='저장했습니다. 발표 화면에 바로 적용됩니다.'},
+      bad)},bad)};
+  fill();show();upFonts(d).then(function(){if($('pv'))show()},function(){if($('ftm')&&d.ftf)$('ftm').textContent='저장된 글씨체를 받지 못했습니다. 새로고침해 주세요.'});stageImg(d,function(b){if(b&&!img&&$('pv')){img=b;show()}},function(m){if($('de'))$('de').textContent=m});
 }
 
 head();
