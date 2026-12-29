@@ -54,6 +54,8 @@ var SERVER = 'https://script.google.com/macros/s/AKfycbzzcXQB0XjOJYjaQ9k1AcIOSJT
   th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
   th{font-size:14px;color:var(--sub);font-weight:600}th:nth-child(2),td:nth-child(2),table.l th,table.l td{text-align:left}table.l td{white-space:normal}
   td.big{font-weight:700;font-size:18px}
+  html.lock,html.lock body{overflow:hidden}
+  #stage.idle,#stage.idle *{cursor:none!important}#stage.idle>button{opacity:0!important}
   #stage{position:fixed;inset:0;z-index:9;cursor:pointer}
   .sg{container-type:size;overflow:hidden;background:var(--bg);color:var(--tx);font-family:var(--fb),"Malgun Gothic","Apple SD Gothic Neo",sans-serif;word-break:keep-all}
   .sg .bgi{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
@@ -528,8 +530,12 @@ function playBars(el,box,d,hold){
 function openStage(done){
   var d=design();
   function go(img){if($('stage'))return;var el=document.createElement('div');el.id='stage';el.innerHTML='<div class="in"></div><button>닫기</button>';document.body.appendChild(el);dress(el,d,img);
+    /* 발표 중에는 뒤 화면의 스크롤바를 숨기고, 마우스를 2초 안 움직이면 커서와 닫기 버튼도 숨김 */
+    document.documentElement.classList.add('lock');var idle=null,mx=-1,my=-1;
+    function awake(e){if(e){if(e.clientX===mx&&e.clientY===my)return;mx=e.clientX;my=e.clientY}el.classList.remove('idle');clearTimeout(idle);idle=setTimeout(function(){el.classList.add('idle')},2000)}
+    el.addEventListener('mousemove',awake);awake();
     function key(e){if(e.key==='Escape')end()}
-    function end(){document.removeEventListener('keydown',key);el.remove();admin()}
+    function end(){document.removeEventListener('keydown',key);clearTimeout(idle);document.documentElement.classList.remove('lock');el.remove();admin()}
     el.end=end;el.querySelector('button').onclick=function(e){e.stopPropagation();end()};document.addEventListener('keydown',key);
     if(document.activeElement)document.activeElement.blur();done(el,el.querySelector('.in'))}
   /* 글씨체와 배경이 준비되면 열기. 오래 걸리면 기본 글씨체로라도 열기 */
