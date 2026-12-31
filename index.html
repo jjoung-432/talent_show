@@ -258,10 +258,12 @@ function ctls(){
   each('#ctl [data-w]',function(b){b.onclick=function(){var open=b.dataset.o==='1',was=adm.scoreOpen;gen++;cfgC=null;adm.scoreOpen=open;adm.wait=true;ctls();
     var g=gen;call('adminOpen',[code,'score',open],function(r){if(g!==gen)return;gen++;adm=r;admAt=performance.now();if(still()||$('stage'))ctls();else admin()},
       function(m){if(g!==gen)return;gen++;adm.scoreOpen=was;adm.wait=false;ctls();$('er').textContent=m})}});
+  $('mid').onclick=function(){if(leave()){dirty=false;midStage()}};
+  $('mp').onchange=function(){midPt=this.checked;try{localStorage.setItem('jj_mid',midPt?'1':'0')}catch(e){}};
   $('all').onclick=function(){if(leave()){dirty=false;allStage()}};
   each('#ctl [data-s]',function(b){b.onclick=function(){if(leave()){dirty=false;stage(b.dataset.s)}}});
 }
-function ctl(w,n,open,p){return '<div><b>'+n+'</b>: '+(open?'<span class="tag ok">진행 중</span>':'닫힘')+'<button data-w="'+w+'" data-o="'+(open?0:1)+'" '+(adm.wait?'disabled':'')+'>'+(adm.wait?(open?'여는 중…':'마감하는 중…'):open?'마감하기':'열기')+'</button><button data-s="'+w+'" '+(open||adm.wait?'disabled':'')+'>'+(adm.wait&&!open?'마감 확인 중…':open?'마감하면 발표할 수 있음':p+' 발표 화면')+'</button></div>'}
+function ctl(w,n,open,p){return '<div><b>'+n+'</b>: '+(open?'<span class="tag ok">진행 중</span>':'닫힘')+'<button data-w="'+w+'" data-o="'+(open?0:1)+'" '+(adm.wait?'disabled':'')+'>'+(adm.wait?(open?'여는 중…':'마감하는 중…'):open?'마감하기':'열기')+'</button><button data-s="'+w+'" '+(open||adm.wait?'disabled':'')+'>'+(adm.wait&&!open?'마감 확인 중…':open?'마감하면 발표할 수 있음':p+' 발표 화면')+'</button>'+(w==='score'?'<button id="mid" '+(scored()?'':'disabled')+'>'+(scored()?'중간 집계 화면':'점수가 들어오면 중간 집계 가능')+'</button><label class="ck"><input type="checkbox" id="mp" '+(midPt?'checked':'')+'>중간 집계에 점수도 보여주기</label>':'')+'</div>'}
 function juryTab(){
   $('body').innerHTML='<div class="scroll"><table><tr><th>순위</th><th>팀</th><th>점수</th><th>제출</th>'+adm.items.map(function(i){return '<th>'+esc(i.name)+'</th>'}).join('')+'</tr>'+
     adm.jury.map(function(t){return '<tr><td class="big">'+(t.rank||'-')+'</td><td>'+esc(t.name)+'</td><td class="big">'+(t.rank?t.avg.toFixed(2):'-')+'</td><td>'+t.count+'/'+adm.judgeCount+'</td>'+t.items.map(function(x){return '<td>'+x.toFixed(1)+'</td>'}).join('')+'</tr>'}).join('')+
@@ -508,14 +510,16 @@ function playBars(el,box,d,hold){
   function arr(q){return Array.prototype.slice.call(box.querySelectorAll(q))}
   var all=arr('.bars>*'),sum=box.querySelector('.sum'),order=[],runs=[];
   arr('.bv').forEach(function(v){v.style.minWidth=v.offsetWidth+'px'}); /* 숫자가 올라가는 동안 칸이 흔들리지 않게 */
-  arr('.bt').forEach(function(b){var i=b.firstChild,v=b.nextSibling;b.full=parseFloat(i.style.getPropertyValue('--w'));v.num=+v.textContent.replace(/\D/g,'');i.style.setProperty('--w','0%');v.textContent='0표'});
+  arr('.bt').forEach(function(b){var i=b.firstChild,v=b.nextSibling;b.full=parseFloat(i.style.getPropertyValue('--w'));v.num=parseFloat(v.textContent.replace(/[^\d.]/g,''))||0;v.pt=/점$/.test(v.textContent);if(/\d/.test(v.textContent)){i.style.setProperty('--w','0%');v.textContent=say(v,0)}else v.keep=1});
+  function say(v,k){return v.pt?(v.num*k).toFixed(2)+'점':Math.round(v.num*k).toLocaleString()+'표'}
+  
   all.forEach(function(n){n.classList.add('wait');var r=+n.dataset.r;if(order.indexOf(r)<0)order.push(r)});sum.classList.add('wait');
   order.sort(function(a,b){return(b||999)-(a||999)});if(fx==='all')order=[order];
   function open(g,fast){g=[].concat(g);var first=g.indexOf(1)>=0,ms=fast?1:first?1500:750,t0=performance.now();
     all.forEach(function(n){if(g.indexOf(+n.dataset.r)>=0)n.classList.remove('wait')});
     var b=arr('.bt').filter(function(n){return g.indexOf(+n.dataset.r)>=0}),run={};runs.push(run);
-    function put(k){b.forEach(function(n){n.firstChild.style.setProperty('--w',n.full*k+'%');n.nextSibling.textContent=Math.round(n.nextSibling.num*k).toLocaleString()+'표'})}
-    run.end=function(){if(run.done)return;run.done=1;put(1);if(!order.length&&live()){step.end=performance.now();sum.classList.remove('wait');if(first)confetti(el,d,true)}};
+    function put(k){b.forEach(function(n){n.firstChild.style.setProperty('--w',n.full*k+'%');if(!n.nextSibling.keep)n.nextSibling.textContent=say(n.nextSibling,k)})}
+    run.end=function(){if(run.done)return;run.done=1;put(1);if(!order.length&&live()){step.end=performance.now();sum.classList.remove('wait');if(first&&!el.calm)confetti(el,d,true)}};
     (function f(t){if(run.done||!live())return;var k=Math.min(1,Math.max(0,t-t0)/ms);put(1-Math.pow(1-k,3));k<1?requestAnimationFrame(f):run.end()})(t0)}
   function next(){if(!live()||!order.length)return;open(order.shift());if(fx==='auto'&&order.length)setTimeout(next,order[0]===1?1500:850)}
   if(fx!=='click'&&!hold)setTimeout(next,400);
@@ -565,6 +569,29 @@ function check(changed){
   function done(){sure=true;if(wait){var w=wait;wait=null;w()}}
   getAdm(function(r){if(JSON.stringify([r.jury,r.popular,r.event])!==old||r.scoreOpen)changed(r);done()},done,5);setTimeout(done,6000);
   return function(f){if(sure)f();else wait=f};
+}
+/* 심사위원 평가 중간 집계. 심사가 열려 있어도 띄울 수 있고, 띄워 둔 동안 새 점수가 자동으로 반영됨 */
+var midPt=false;try{midPt=localStorage.getItem('jj_mid')==='1'}catch(e){}
+function scored(){return adm.jury.filter(function(t){return t.rank}).length}
+function midTable(pt){
+  var list=adm.jury,top=Math.max(list[0].avg,1),teams=list.length,n=adm.progress.filter(function(p){return p.missing.length<teams}).length;
+  return '<div class="t">심사위원 평가 중간 집계</div><div class="rule"></div><div class="bars'+(pt?'':' only')+'" style="--n:'+teams+'">'+list.map(function(t){var p=parts(t.name),o=(t.rank===1?' one':'')+'" data-r="'+(t.rank||0);
+    return '<div class="rk'+o+'">'+(t.rank?t.rank+(pt?'':'위'):'-')+'</div><div class="bn'+o+'">'+(p.g?'<small>'+esc(p.g)+'</small>':'')+'<span>'+esc(p.n)+'</span></div>'+(pt?'<div class="bt'+o+'"><i style="--w:'+(t.rank?t.avg/top*100:0)+'%"></i></div><div class="bv'+o+'">'+(t.rank?t.avg.toFixed(2)+'점':'심사 전')+'</div>':'')}).join('')+'</div><div class="s sum">심사위원 '+adm.judgeCount+'명 중 '+n+'명 참여 · 최종 결과는 달라질 수 있습니다</div>'
+}
+function midStage(){
+  if(!scored())return;var pt=midPt;
+  openStage(function(el,box){var d=design(),step=null,begun=false,early=false,timer=null,shown='';el.calm=true;
+    function sig(){return JSON.stringify([adm.jury.map(function(t){return[t.no,t.name,t.rank,t.avg]}),adm.progress.map(function(p){return p.missing.length})])}
+    function build(){shown=sig();box.innerHTML=midTable(pt);step=playBars(el,box,d,true)}
+    function push(){if(!step){early=true;return}if(!begun){begun=true;if(!step.end)step();return}if(!step.end)step()}
+    /* 8초마다 새 점수 확인. 공개하는 도중에는 건드리지 않고, 다 나온 뒤에는 조용히 바꿈 */
+    function poll(){getAdm(function(){if(!el.isConnected)return;if(!scored())return el.end();
+        if(step&&shown!==sig()){if(!begun)build();else if(step.end){shown=sig();box.innerHTML=midTable(pt)}}again2()},again2,5)}
+    function again2(){clearTimeout(timer);if(el.isConnected)timer=setTimeout(poll,8000)}
+    function start(){if(step||!el.isConnected)return;build();box.style.visibility='';if(early)push()}
+    box.innerHTML=midTable(pt);box.style.visibility='hidden';setTimeout(start,2000);if(document.fonts)document.fonts.ready.then(function(){setTimeout(start,30)});else start();
+    function key(e){if(!el.isConnected)return document.removeEventListener('keydown',key);if(/^( |Enter|ArrowRight|PageDown)$/.test(e.key)){e.preventDefault();if(!e.repeat)push()}}
+    el.onclick=push;document.addEventListener('keydown',key);poll()});
 }
 /* 전체 득표 화면 */
 function allStage(){
