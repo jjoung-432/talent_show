@@ -574,9 +574,9 @@ function check(changed){
 var midPt=false;try{midPt=localStorage.getItem('jj_mid')==='1'}catch(e){}
 function scored(){return adm.jury.filter(function(t){return t.rank}).length}
 function midTable(pt){
-  var list=adm.jury,top=Math.max(list[0].avg,1),teams=list.length,n=adm.progress.filter(function(p){return p.missing.length<teams}).length;
+  var list=adm.jury,top=Math.max(list[0].avg,1),teams=list.length;
   return '<div class="t">심사위원 평가 중간 집계</div><div class="rule"></div><div class="bars'+(pt?'':' only')+'" style="--n:'+teams+'">'+list.map(function(t){var p=parts(t.name),o=(t.rank===1?' one':'')+'" data-r="'+(t.rank||0);
-    return '<div class="rk'+o+'">'+(t.rank?t.rank+(pt?'':'위'):'-')+'</div><div class="bn'+o+'">'+(p.g?'<small>'+esc(p.g)+'</small>':'')+'<span>'+esc(p.n)+'</span></div>'+(pt?'<div class="bt'+o+'"><i style="--w:'+(t.rank?t.avg/top*100:0)+'%"></i></div><div class="bv'+o+'">'+(t.rank?t.avg.toFixed(2)+'점':'심사 전')+'</div>':'')}).join('')+'</div><div class="s sum">심사위원 '+adm.judgeCount+'명 중 '+n+'명 참여 · 최종 결과는 달라질 수 있습니다</div>'
+    return '<div class="rk'+o+'">'+(t.rank?t.rank+(pt?'':'위'):'-')+'</div><div class="bn'+o+'">'+(p.g?'<small>'+esc(p.g)+'</small>':'')+'<span>'+esc(p.n)+'</span></div>'+(pt?'<div class="bt'+o+'"><i style="--w:'+(t.rank?t.avg/top*100:0)+'%"></i></div><div class="bv'+o+'">'+(t.rank?t.avg.toFixed(2)+'점':'심사 전')+'</div>':'')}).join('')+'</div><div class="sum"></div>'
 }
 function midStage(){
   if(!scored())return;var pt=midPt;
